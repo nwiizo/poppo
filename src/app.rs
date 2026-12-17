@@ -256,7 +256,7 @@ fn deliver(view: &WebView, reply: Result<Value>) {
 pub fn launch() -> Result<()> {
     // A CLI symlink points at the bundle executable. Ask Launch Services to
     // reuse the existing menu bar application when invoked through it.
-    let executable = std::env::current_exe()?;
+    let executable = std::env::current_exe()?.canonicalize()?;
     if executable.ends_with("Contents/MacOS/poppo")
         && std::env::args_os()
             .next()

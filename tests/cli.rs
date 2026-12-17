@@ -41,6 +41,34 @@ fn log_location_follows_the_selected_home_and_keeps_status_clean() {
 
 #[cfg(target_os = "macos")]
 #[test]
+fn linked_cli_reads_the_same_login_status_as_its_app() {
+    let home = TempDir::new().unwrap();
+    let contents = home.path().join("Poppo.app/Contents");
+    let binary = contents.join("MacOS/poppo");
+    std::fs::create_dir_all(binary.parent().unwrap()).unwrap();
+    std::fs::copy(env!("CARGO_BIN_EXE_poppo"), &binary).unwrap();
+    std::fs::write(
+        contents.join("Info.plist"),
+        include_str!("../macos/Info.plist").replace("com.nwiizo.poppo", "com.nwiizo.poppo.test"),
+    )
+    .unwrap();
+    let link = home.path().join("poppo");
+    std::os::unix::fs::symlink(&binary, &link).unwrap();
+    let status = |path: &std::path::Path| {
+        ok(Command::new(path)
+            .env_clear()
+            .env("HOME", home.path())
+            .arg("login")
+            .output()
+            .unwrap())
+    };
+    let direct = status(&binary);
+    assert_ne!(direct.trim(), "unavailable");
+    assert_eq!(status(&link), direct);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn login_requires_a_bundle_and_never_changes_the_timer() {
     let home = TempDir::new().unwrap();
     let run = |args: &[&str]| app(&home).args(args).output().unwrap();

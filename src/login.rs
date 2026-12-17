@@ -16,7 +16,9 @@ pub fn status() -> &'static str {
 // macOS owns this preference. Always read it back, including after changes
 // made outside Poppo in System Settings.
 pub fn apply(action: Action) -> Result<&'static str> {
-    if !std::env::current_exe()?.ends_with("Contents/MacOS/poppo") {
+    // On macOS current_exe can return Homebrew's symlink instead of the app binary.
+    let executable = std::env::current_exe()?.canonicalize()?;
+    if !executable.ends_with("Contents/MacOS/poppo") {
         if matches!(action, Action::Status) {
             return Ok("unavailable");
         }

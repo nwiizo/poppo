@@ -95,8 +95,8 @@
           {
             "path": "src/login.rs",
             "start_line": 16,
-            "end_line": 50,
-            "sha256": "31126274e4310f2d4474d6ee2b15f07ae3eba4f6ffb041f36173150aae778a1a"
+            "end_line": 54,
+            "sha256": "da07c8eabc7d21bb0eb9e54c8382e7587895137b896d1ae7f3132c9069a46271"
           }
         ]
       }
@@ -121,13 +121,19 @@
             "path": "src/app.rs",
             "start_line": 180,
             "end_line": 198,
-            "sha256": "6d266d2d31f5524299f1a62c3764ae11d80e1b93c8619379b4f1a68227a26be7"
+            "sha256": "9237eaec18621585af2c3ced0d3120095c5901b431730f802ef4dafadcc37b0a"
           },
           {
             "path": "src/main.rs",
             "start_line": 185,
             "end_line": 209,
             "sha256": "2ceea1eb19deb076b6c6c21d401faa1c579879eb5d2f0227fd5a2b6ec8db976e"
+          },
+          {
+            "path": "src/app.rs",
+            "start_line": 256,
+            "end_line": 274,
+            "sha256": "9237eaec18621585af2c3ced0d3120095c5901b431730f802ef4dafadcc37b0a"
           }
         ]
       }
@@ -209,7 +215,7 @@
             "path": "src/app.rs",
             "start_line": 180,
             "end_line": 198,
-            "sha256": "6d266d2d31f5524299f1a62c3764ae11d80e1b93c8619379b4f1a68227a26be7"
+            "sha256": "9237eaec18621585af2c3ced0d3120095c5901b431730f802ef4dafadcc37b0a"
           },
           {
             "path": "src/controls.rs",
@@ -317,7 +323,7 @@
             "path": "src/app.rs",
             "start_line": 339,
             "end_line": 349,
-            "sha256": "6d266d2d31f5524299f1a62c3764ae11d80e1b93c8619379b4f1a68227a26be7"
+            "sha256": "9237eaec18621585af2c3ced0d3120095c5901b431730f802ef4dafadcc37b0a"
           },
           {
             "path": "src/diagnostics.rs",
@@ -340,8 +346,8 @@
           {
             "path": "src/login.rs",
             "start_line": 16,
-            "end_line": 50,
-            "sha256": "31126274e4310f2d4474d6ee2b15f07ae3eba4f6ffb041f36173150aae778a1a"
+            "end_line": 54,
+            "sha256": "da07c8eabc7d21bb0eb9e54c8382e7587895137b896d1ae7f3132c9069a46271"
           }
         ]
       }
@@ -370,7 +376,7 @@
         "login"
       ],
       "notes": [
-        "Follow the arrow to state.json. Both entry points lock poppo.lock before changing state and replace the JSON file after writing it. The default directory is ~/Library/Application Support/Poppo. Setting POPPO_HOME selects another directory.",
+        "The poppo CLI link points to the executable inside Poppo.app. Running poppo without arguments asks macOS to open that bundle. A timer command and the menu bar both lock poppo.lock before changing state and replace state.json after writing it. The default directory is ~/Library/Application Support/Poppo. Setting POPPO_HOME selects another directory.",
         "Only the running app subscribes to Rex events. A CLI command can request a scan. macOS manages the separate option to open Poppo at login on macOS 13 or later.",
         "The diagnostic log in ~/Library/Logs/Poppo contains timestamps, versions and event names. Rotation keeps one previous log. Session history stays in state.json."
       ]
