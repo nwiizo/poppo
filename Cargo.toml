@@ -6,7 +6,7 @@ rust-version = "1.92"
 publish = false
 description = "Rex で集中・休憩・レビューを切り替えるポモドーロタイマー"
 repository = "https://github.com/nwiizo/poppo"
-license-file = "LICENSE"
+license = "MIT"
 
 [dependencies]
 anyhow = "1"

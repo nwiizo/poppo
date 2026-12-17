@@ -311,4 +311,4 @@ sh macos/bundle.sh --universal
 
 ## ライセンス
 
-[Friend License](LICENSE)
+[MIT License](LICENSE)

@@ -179,4 +179,4 @@ sh macos/bundle.sh --universal
 | `REX_BLOCK` | Identify the current Rex pane for an unscoped inbox request |
 | `CARGO_TARGET_DIR` | Override the build output directory |
 
-See [user stories and test observations in Japanese](USER_STORIES.md) and the [Friend License](LICENSE).
+See [user stories and test observations in Japanese](USER_STORIES.md) and the [MIT License](LICENSE).
