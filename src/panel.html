@@ -1,0 +1,1114 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poppo</title>
+<style>
+:root{color-scheme:light dark;--bg:#fffdf9;--text:#252932;--muted:#656972;--line:#eae6df;--soft:#f3f1ed;--accent:#d64638;--tint:#ffece6;--card:white}
+@media(prefers-color-scheme:dark){:root{--bg:#23252a;--card:#393c42;--text:#fffafa;--soft:#303238;--line:#414348;--muted:#babec6;--accent:#ff8374;--tint:#4b302e}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;height:100vh;background:var(--bg);color:var(--text);font:13px -apple-system,BlinkMacSystemFont,sans-serif;-webkit-user-select:none;display:flex;flex-direction:column;overflow:hidden}
+header,footer,.row,.line,nav,.modes{display:flex;align-items:center;gap:8px}
+header{padding:6px 14px 3px;gap:7px}
+header strong{font-size:19px;letter-spacing:-.7px}
+header span{font-size:12px;color:var(--muted);margin-left:auto}
+button,select,input{font:inherit;color:inherit;border:none;border-radius:9px;min-width:0}
+button,select{cursor:pointer}
+button{background:transparent;padding:7px 10px;font-weight:500}
+button:hover{background:var(--soft)}
+button:active{opacity:.74}
+button:disabled{opacity:.5;cursor:default}
+input,select{padding:10px;background:var(--card);border:1px solid var(--line);width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+nav,.modes{gap:2px;background:var(--soft);padding:3px;border-radius:10px}
+nav{margin:0 14px 3px}
+nav button,.modes button{flex:1;padding:6px 3px;border-radius:7px;color:var(--muted)}
+button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0002;color:var(--text);font-weight:600}
+main{min-height:0;flex:1;overflow:auto;padding:4px 15px}
+section{min-height:100%}
+h2{font-size:17px;margin:8px 0 12px}
+h3{font-size:12px;color:var(--muted);margin:16px 0 8px}
+p{line-height:1.65;color:var(--muted);margin:10px 0}
+.row{justify-content:center}
+.line{padding:8px 0;border-bottom:1px solid var(--line)}
+.line button{padding:6px;text-align:left}
+.grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#timer{display:flex;flex-direction:column;align-items:center;gap:5px}
+#timer[data-mode=Break]{--ring:#26947b}
+#timer[data-mode=Review]{--ring:#5577cf}
+#timer[data-mode=Flow]{--ring:#9c6acc}
+.modes{width:100%}
+.dial{width:126px;height:126px;position:relative;display:grid;align-content:center;justify-items:center;gap:3px}
+.dial svg{position:absolute;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}
+circle{fill:none;stroke-width:6;stroke:var(--soft)}
+#arc{stroke:var(--ring,var(--accent));stroke-linecap:round;stroke-dasharray:100}
+#clock{font-size:32px;font-weight:540;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+#phase{font-size:12px;font-weight:600;color:var(--ring,var(--accent))}
+#duration{display:flex;align-items:center;font-size:12px;color:var(--muted)}
+#controls{width:100%;display:grid;grid-template-columns:1fr 82px 1fr;gap:6px}
+#controls button{border-radius:12px;padding:6px 5px;font-size:13px;white-space:nowrap}
+#controls #start{width:126px;grid-column:1/-1;justify-self:center}
+#controls #start,#controls #pauseResume{background:#c83d30;color:white;font-weight:600}
+#start::before,#pauseResume::before{content:'';display:inline-block;margin-right:6px;border:5px solid transparent;border-left:8px solid currentColor;border-right:0}
+#pauseResume.pause::before{width:3px;height:10px;border:solid currentColor;border-width:0 3px}
+#controls button:hover{filter:brightness(.94)}
+#volume{padding:0;width:85px;accent-color:var(--accent)}
+#summary{display:flex;align-items:center;gap:6px;height:19px}
+#resumeChanges{padding:2px 8px;font-size:12px;line-height:15px;background:var(--tint);color:var(--accent);font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#changeList .line{grid-template-columns:66px minmax(0,1fr) 10px}
+#changeList h3{margin:7px 0 2px}
+.dot{width:8px;height:8px;background:var(--line);border-radius:50%}
+.filled{background:var(--accent)}
+#notice{position:absolute;bottom:42px;left:12px;right:12px;padding:10px;background:var(--text);color:var(--bg);border-radius:10px;text-align:center;overflow-wrap:anywhere;max-height:90px;overflow:auto}
+footer{border-top:1px solid var(--line);padding:4px 14px;justify-content:space-between;color:var(--muted);font-size:12px}
+.reports .line{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:4px;width:100%;min-height:44px;text-align:left}
+.reports .caption{display:block;font-weight:600}
+.reports .updated{font-size:11px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.reports .jump .updated::before{content:'↗';display:block;font-size:13px}
+.reports b{color:var(--accent);font-size:12px}
+.reports small{display:block;margin-top:2px}
+.reports .done{color:#26947b}
+.reports .working,.reports .unreported,.reports .unavailable{color:var(--muted)}
+#rex h2{font-size:16px;margin:3px 0}
+#rexInfo{margin:5px 0;font-size:12px}
+#rexInfo:empty{display:none}
+#previousWork{display:block;text-align:left;background:var(--soft);width:100%;margin-top:6px}
+#previousWork:hover{background:var(--tint)}
+#filters{display:flex;gap:2px;margin:4px 0;background:var(--soft);border-radius:9px;padding:3px}
+#filters button{flex:1 0 auto;padding:5px 3px;font-size:12px;font-variant-numeric:tabular-nums}
+#filters .needsAction{color:var(--accent);font-weight:600}
+#rex .line{padding:6px 0}
+#session{font-size:12px;flex:1;padding:6px}
+#nextFocus,#startReview{padding:6px 9px;font-size:12px;font-weight:600}
+#nextFocus{background:#c83d30;color:white}
+#startReview,#checkInbox{background:var(--soft)}
+#startReview:hover,#checkInbox:hover{background:var(--tint)}
+#reload{flex:none}
+#totals{background:var(--soft);padding:7px;border-radius:12px;display:flex;justify-content:space-around}
+#totals b{display:block;font-size:18px;margin-top:4px;text-align:center}
+#task,#activity{width:100%;text-align:center;background:var(--soft);border-radius:9px;padding:6px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#activity{display:flex;align-items:center;font-size:12px;padding:0 5px;font-variant-numeric:tabular-nums}
+#activity button{padding:6px 5px}
+#activityHistory{flex:none;display:flex;gap:5px}
+#activityHistory:hover,.jump:hover{background:var(--tint)}
+.jump{text-align:left;padding:2px 0;position:relative}
+.jump:hover{color:var(--accent)}
+.jump.identity,.jump.mapName{width:100%;padding-right:14px;overflow-wrap:anywhere}
+.jump.identity::after,.jump.mapName::after{content:'↗';position:absolute;right:1px;top:2px;color:var(--muted)}
+#activity strong,.runtime{color:var(--accent);font-weight:600}
+#activity .grow{border-left:1px solid var(--line);text-align:left}
+#activityAgent{display:flex;align-items:center;gap:4px}
+#activityAgent.jump::after{content:'↗'}
+.reportHeading{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:7px 0}
+.reportHeading h2{margin:0;font-size:15px}
+#reportDate{width:138px;padding:4px;font-size:12px}
+#showToday{color:var(--accent);padding:4px;font-size:12px}
+.sessionNote{display:block;margin:4px 0;overflow-wrap:anywhere;line-height:1.4;font-variant-numeric:tabular-nums}
+.sessionNote.pending{color:var(--accent)}
+#copyDay,.copyEntry{background:var(--soft);padding:5px 8px;font-size:12px}
+#copyDay:hover,.copyEntry:hover{background:var(--tint)}
+.copyEntry{float:right;margin:0 0 2px 4px}
+.parallel{display:flex;align-items:center;gap:4px;background:var(--soft);border-radius:7px;padding:3px 7px;margin:6px 0;font-weight:500;color:var(--text);font-size:12px}
+.parallel button,.refreshRound{margin-left:auto;font-size:12px;padding:4px 6px;background:var(--card)}
+article.viewing .work{display:none}
+.roundReport .checked{display:flex;align-items:center;margin:2px 0}
+#minutes{background:var(--soft);padding:4px 10px;color:var(--text);border:none}
+#more{background:var(--tint);color:var(--accent);padding:10px 16px;width:100%}
+article{position:relative;margin:0 0 0 6px;border-left:2px solid var(--line);padding:0 0 18px 15px;scroll-margin-top:8px}
+article::before{content:"";position:absolute;width:9px;height:9px;border-radius:50%;left:-5.5px;top:4px;background:var(--mark,var(--accent))}
+article b{display:block;overflow-wrap:anywhere;margin:5px 0}
+.work{display:grid;grid-template-columns:81px 1fr;gap:3px;margin:7px 0;overflow-wrap:anywhere;line-height:1.5}
+.work small{display:block}
+.paneTitle{display:block;font-weight:600}
+#liveRex .line{align-items:flex-start}
+#liveRex .identity{flex:1;min-width:0;overflow-wrap:anywhere}
+#liveRex small{display:block}
+#liveRex time{font-variant-numeric:tabular-nums;font-weight:600}
+.mapHeading{display:flex;align-items:center;justify-content:space-between;margin:7px 0 3px}
+.mapHeading button{padding:4px 6px;color:var(--muted);font-size:12px}
+#overview .mapHeading{gap:5px;margin:12px 0 7px;font-size:14px;color:var(--text)}
+#overview .mapHeading>span{flex:none}
+#mapStats{margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+#range,#mapSession{background:var(--soft);font-weight:500;font-size:12px;color:var(--text);padding:5px 8px}
+#mapSession{max-width:185px;width:auto;min-width:0}
+#range[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+#roadmap{border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.mapRow{display:grid;grid-template-columns:minmax(140px,32%) minmax(0,1fr) 53px;column-gap:10px;align-items:center;padding:0 9px;min-height:29px}
+.mapRow+.mapRow{border-top:1px solid var(--line)}
+.mapName{font-size:12px;font-weight:600;min-width:0;display:block;text-align:left}
+.mapName .workName{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.mapName small{display:block;font-weight:400;font-size:11px;margin-top:1px}
+.mapRow .mapName.jump{padding:5px 13px 5px 0}
+.mapRow .mapName.jump::after{top:5px}
+.mapAxis{background:var(--soft);border-radius:11px 11px 0 0;position:sticky;top:-4px;z-index:1}
+.mapAxis small,.axis,.mapDuration{font-variant-numeric:tabular-nums;font-size:11px}
+.axis{display:flex;justify-content:space-between;color:var(--muted)}
+.mapDuration,.mapAxis small:last-child{text-align:right;white-space:nowrap}
+.mapDuration{font-size:12px;font-weight:550}
+.mapDuration small{font-size:10px;display:block;color:#18816a}
+@media(prefers-color-scheme:dark){.mapDuration small{color:#65d5ad}}
+.track{position:relative;align-self:stretch;background:linear-gradient(to right,var(--line) 1px,transparent 1px) 0 0/25% 100%;border-right:1px solid var(--line)}
+.agentTrack{min-height:46px}
+.track button{position:absolute;top:50%;transform:translateY(-50%);padding:0;height:26px}
+.track button::before{content:'';display:block;height:13px;background:var(--mark);border-radius:4px;box-shadow:inset -1px 0 var(--card)}
+.timerTrack button::before{height:8px}
+.track button.live::before{height:15px;box-shadow:inset -3px 0 var(--text)}
+.track button.point::before{height:7px;border-radius:50%;box-shadow:none}
+.track button:hover,.track button:focus-visible{background:var(--soft);filter:brightness(1.1);z-index:1}
+.agentTrack:has(.track button:hover){background:var(--soft)}
+@media(max-width:470px){
+  #overview .mapHeading{font-size:12px;gap:3px}
+  #mapStats{display:none}
+  #overview .mapHeading>span{margin-right:auto}
+  #range,#mapSession{font-size:11px;padding:4px}
+  #mapSession{max-width:122px}
+  .mapRow{grid-template-columns:minmax(0,1fr) auto;padding:2px 8px}
+  .mapRow .track{grid-area:2 / 1 / 3 / 3;height:23px}
+  .mapRow .mapDuration{grid-area:1 / 2}
+  .mapRow .mapName.jump{padding-top:1px;padding-bottom:0}
+  .mapAxis small{display:none}
+  .mapAxis .axis{grid-column:1 / 3}
+  .timerTrack{padding-top:5px}
+}
+.work:focus,article:focus{background:var(--tint);outline:none;border-radius:6px}
+#config{padding:6px;font-size:18px;line-height:1}
+#controls #finish{font-size:12px;background:var(--soft);color:var(--muted)}
+#complete{background:var(--tint);font-weight:600;color:var(--accent);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<svg aria-hidden="true" width="29" height="25" viewBox="0 0 40 34"><path fill="#e65342" d="M1 13l11 4C18 17 15 3 26 3a9 9 0 0 1 9 9c0 14-14 23-25 14L2 28l4-7Z"/><path fill="#ffb33e" d="M34 10l6 3-6 2Z"/><circle cx="28" cy="10" r="2" style="fill:white;stroke:none"/><path d="M11 18q6 10 16-2-7 4-16 2" fill="white"/></svg>
+<strong>Poppo</strong><span id="todayCount"></span><button id="config" aria-label="設定" title="設定">⚙</button>
+</header>
+<nav aria-label="表示"><button data-page="timer" aria-pressed="true" data-en="Timer">タイマー</button><button data-page="rex">Rex</button><button data-page="today" data-en="History">記録</button></nav>
+<main>
+<section id="timer">
+<div class="modes" aria-label="計測モード"><button data-mode="Focus" data-en="Focus">集中</button><button data-mode="Flow">Flow</button><button data-mode="Review" data-en="Review">レビュー</button><button data-mode="Break" data-en="Break">休憩</button></div>
+<div class="dial">
+<svg viewBox="0 0 210 210"><circle cx="105" cy="105" r="99"/><circle id="arc" cx="105" cy="105" r="99" pathLength="100"/></svg>
+<span id="phase"></span><div id="clock" role="timer">25:00</div>
+<div id="duration"><select id="minutes" aria-label="分数"></select></div>
+<small id="hint"></small>
+</div>
+<div id="controls" class="row">
+<button id="start" hidden data-en="Start">開始</button>
+<button id="finish" hidden data-en="Finish & save">終了して保存</button>
+<button id="pauseResume" hidden></button>
+<button id="complete" hidden data-en="Mark complete">完走にする</button>
+</div>
+<div id="task"></div>
+<div id="activity" hidden><button id="activityHistory"></button><button id="activityAgent" class="grow"></button></div>
+<button id="resumeChanges" hidden></button>
+<div id="summary"></div>
+</section>
+<section id="rex" hidden>
+<div id="changeList" class="reports" hidden></div>
+<div class="line"><h2 id="rexHeading" class="grow">Rex のペイン</h2><button id="checkInbox" hidden></button><button id="startReview" hidden data-en="Start review">レビュー開始</button><button id="nextFocus" hidden data-en="Next focus">次の集中</button></div>
+<p id="quiet" data-en="Requests stay hidden during focus and breaks.">集中・休憩中は確認待ちを隠しています。</p>
+<div id="liveRex" hidden></div>
+<div id="browser">
+<div class="line"><select id="session" aria-label="Rex セッション"></select><button id="reload" data-en="Refresh ↻">更新 ↻</button></div>
+<div id="filters" role="group" aria-label="状態で絞り込み" hidden>
+<button data-filter="all"></button><button data-filter="pending"></button><button data-filter="done"></button><button data-filter="working"></button>
+</div>
+<p id="rexInfo" role="status"></p>
+<button id="previousWork" class="grow" hidden data-en="See the previous session →">直前の記録を見る →</button>
+<div id="rexList" class="reports"></div>
+</div>
+</section>
+<section id="today" hidden>
+<div class="reportHeading"><h2 id="dayHeading">今日の記録</h2>
+<label><input type="date" id="reportDate" aria-label="記録の日付"></label>
+<button id="showToday" hidden data-en="Today">今日</button>
+<button id="copyDay" data-en="Copy Markdown">Markdown をコピー</button></div><div id="totals"></div>
+<div id="overview" hidden>
+<h3 class="mapHeading"><span data-en="Roadmap">ロードマップ</span><small id="mapStats"></small><select id="mapSession" aria-label="計測を選択" hidden></select><button id="range" hidden>今日</button><button id="details" data-en="Details ↓">詳細 ↓</button></h3>
+<div id="roadmap"></div>
+</div>
+<h3 class="mapHeading"><span data-en="Timeline · Newest first">タイムライン · 新しい順</span><button id="backToMap" data-en="Roadmap ↑">ロードマップ ↑</button></h3>
+<div id="history"></div><div id="older"></div><button id="more" hidden data-en="Show earlier sessions ↓">以前の記録を表示 ↓</button>
+</section>
+</main>
+<footer><label class="row"><span id="soundLabel">秒針音</span><input id="volume" type="range" min="0" max="100" value="30" aria-label="秒針音の音量"><output id="level" for="volume"></output></label><button id="quit" data-en="Quit Poppo">Poppo を終了</button></footer>
+<div id="notice" role="status" hidden></div>
+<script>
+const $ = id => document.getElementById(id);
+const send = (kind,fields={}) => window.ipc.postMessage(JSON.stringify({kind,...fields}));
+const act = (op,data={}) => send('timer',{action:{op,...data}});
+let modes={};
+const tr=(ja,en)=>state?.language==='en'?en:ja;
+function localize() {
+  document.documentElement.lang=state.language;
+  document.querySelectorAll('[data-en]').forEach(el=>{
+    el.dataset.ja??=el.textContent;
+    el.textContent=tr(el.dataset.ja,el.dataset.en);
+  });
+  modes={};
+  document.querySelectorAll('button[data-mode]').forEach(b=>modes[b.dataset.mode]=b.textContent);
+  $('config').title=tr('設定','Settings');
+  for(const [el,ja,en] of [
+    [$('config'),'設定','Settings'],
+    [$('reportDate'),'記録の日付','Report date'],
+    [$('filters'),'状態で絞り込み','Filter by status'],
+    [$('mapSession'),'計測を選択','Select a session'],
+    [$('minutes'),'分数','Minutes'],[$('volume'),'秒針音の音量','Tick volume'],
+    [$('session'),'Rex セッション','Rex session'],[document.querySelector('nav'),'表示','View'],
+    [document.querySelector('.modes'),'計測モード','Mode']
+  ]) el.setAttribute('aria-label',tr(ja,en));
+}
+const lengths = {Focus:25, Review:25, Break:5};
+let cycle=5;
+let state, page='timer', mode='Focus', previousEnd, busy=false, messageTimer, renderKey, handoffSince;
+let checkingInbox=false;
+const focusing = () => ['Focus','Flow'].includes(state?.timer?.mode);
+const quiet = () => state?.timer?.mode==='Break'||(focusing()&&!checkingInbox);
+function message(text) {
+  $('notice').textContent=text;
+  $('notice').hidden=false;
+  clearTimeout(messageTimer);
+  messageTimer=setTimeout(()=> $('notice').hidden=true,3500);
+}
+function node(tag,text,cls='') {
+  const el=document.createElement(tag);
+  el.textContent=text;
+  el.className=cls;
+  return el;
+}
+function switchPage(name) {
+  if(name!=='rex')$('changeList').hidden=true;
+  if(name!=='today')closeRound();
+  if((name==='today')!==(page==='today'))send('layout',{history:name==='today'});
+  if(name!=='rex'&&checkingInbox){
+    checkingInbox=false;
+    draw();
+  }
+  page=name;
+  document.querySelectorAll('section').forEach(el=>el.hidden=el.id!==name);
+  document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.page===page));
+  if(page==='rex') loadRex();
+  document.querySelector('main').scrollTop=0;
+}
+function selectMode(next) {
+  mode=next;
+  const durations=mode==='Break'?[5,10,15,20,state.config.short_break_minutes,state.config.long_break_minutes]:[15,25,30,40,45,50,60,90];
+  const length=lengths[mode]||25;
+  $('minutes').replaceChildren();
+  for(const n of [...new Set([...durations,length])].sort((a,b)=>a-b)) $('minutes').add(new Option(n+tr(' 分',' min'),n));
+  $('minutes').value=length;
+  prepare();
+  draw();
+}
+function startAction() {
+  const minutes=lengths[mode];
+  return mode==='Break'?{op:'break',minutes,long:false}:
+    mode==='Review'?{op:'review',task:null,minutes}:
+    {op:'start',task:state.selected,flow:mode==='Flow',minutes:minutes??null};
+}
+function prepare() {
+  if(state&&!state.timer)send('prepare',{action:startAction()});
+}
+function elapsedTime(ms) {
+  const seconds=Math.max(0,Math.floor(ms/1000));
+  return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+}
+function agentName(a,w) {
+  const pane=a.panes[w.block_id],title=a.titles?.[w.block_id];
+  const manual=a.names?.[w.block_id];
+  const useful=name=>name&&name!==w.app;
+  const names=[...new Set([manual,pane!=='shell'&&pane,title,w.title].filter(useful))];
+  const session=a.sessions[w.session_id]||w.session_id.slice(-6);
+  const primary=names[0]||session;
+  const workName=[manual,title,w.title].find(useful)||primary;
+  return {names,session,primary,workName,pane:pane!=='shell'&&pane};
+}
+let jumping=false;
+function linkPane(button,w,label) {
+  button.classList.add('jump');
+  button.title=tr('Rex で開く','Open in Rex')+' · '+label;
+  button.onclick=()=>{
+    if(jumping)return;
+    jumping=true;
+    send('rex',{request:{op:'focus',session:w.session_id,block:w.block_id}});
+  };
+}
+function identity(a,w) {
+  const {names,session}=agentName(a,w);
+  const text=node('button','','identity');
+  for(const name of names)text.append(node('span',name,'paneTitle'));
+  text.append(node('span',w.app+(w.record_id?' / '+w.record_id:'')));
+  const shell=a.panes[w.block_id]==='shell'?'shell':'';
+  text.append(node('small',[session,shell,w.block_id.slice(-6)].filter(Boolean).join(' · ')));
+  linkPane(text,w,session+' / '+w.block_id);
+  return text;
+}
+const runStart=w=>w.span?.since_ms??w.at_ms;
+function drawActivity(t) {
+  const button=$('activityHistory'),agent=$('activityAgent');
+  const live=$('liveRex');
+  const tracking=t&&!t.paused&&['Focus','Flow'].includes(t.mode)&&state.scope!=='off';
+  $('activity').hidden=!tracking;
+  $('task').hidden=!!tracking;
+  live.hidden=!tracking;
+  if(!tracking){live.replaceChildren();return}
+  const a=t.agents, p=a.parallel;
+  const runs=(p?.runs||[]).filter(r=>r.ended_ms==null&&state.now-p.as_of_ms<=15000).sort((a,b)=>runStart(a)-runStart(b));
+  const missing=a.unavailable_hosts||[];
+  const count=t.active==null?(runs.length?runs.length+'+':'–'):t.active+(missing.length?'+':'');
+  const remote=t.remote_active?tr('リモート '+t.remote_active,t.remote_active+' remote'):'';
+  $('rexHeading').textContent=[tr('稼働中 '+count,count+' active'),remote].filter(Boolean).join(' · ');
+  // Keep the pressed button and keyboard focus across clock ticks.
+  live.querySelectorAll('p').forEach(el=>el.remove());
+  runs.forEach((w,index)=>{
+    const key=JSON.stringify([recordKey(w),agentName(a,w),state.language]);
+    let row=live.children[index];
+    if(row?.dataset.key!==key){
+      const next=node('div','','line');
+      next.dataset.key=key;
+      next.append(identity(a,w),node('time',''));
+      if(row)row.replaceWith(next);else live.append(next);
+      row=next;
+    }
+    row.lastChild.textContent=elapsedTime(state.now-runStart(w));
+  });
+  while(live.children.length>runs.length)live.lastChild.remove();
+  if(t.active==null)live.append(node('p',a.missed?tr('一部の状態を取得できません','Some statuses unavailable'):tr('Rex を確認中…','Checking Rex…')));
+  else if(!runs.length&&!missing.length)live.append(node('p',tr('現在 Working のエージェントはいません。','No agents working right now.')));
+  if(missing.length)live.append(node('p',tr('一部取得不可　','Incomplete · ')+missing.join(', ')));
+  button.replaceChildren(node('strong',tr('稼働 '+count,count+' active')),
+    node('span',tr('最大 ','Peak ')+(p?.peak||'–')));
+  if(remote)button.append(node('span',remote));
+  button.title=tr('稼働の記録を表示','Show agent activity')+' · '+t.task;
+  const longest=runs[0];
+  if(longest) {
+    const name=longest.app+' · '+agentName(a,longest).primary;
+    const time=elapsedTime(state.now-runStart(longest));
+    const across=longest.span?tr(longest.span.rounds+'回 · ',longest.span.rounds+' rounds · '):'';
+    agent.replaceChildren(node('span',name,'grow'),node('span',across+time));
+    linkPane(agent,longest,name);
+  } else {
+    const progress=a.missed?tr('Rex の取得に失敗','Rex unavailable'):tr('Rex を確認中','Checking Rex');
+    const idle=t.mode==='Focus'&&state.config.stop_if_idle&&!a.working.length;
+    const hint=idle?tr('稼働なしなら終了時に停止','Stops if no activity'):tr('並列 ','Overlap ')+elapsedTime(p?.overlap_ms||0);
+    agent.classList.remove('jump');
+    agent.textContent=t.active==null?progress:hint;
+    agent.title=button.title;
+    agent.onclick=button.onclick;
+  }
+}
+function originText(entry){
+  const origin=entry?.timeline?.origin;
+  if(!origin)return '';
+  const labels={manual:tr('手動開始','Manual start'),after_break:tr('休憩明け','After break'),
+    auto_break:tr('完走後の休憩','After completion'),launch:tr('Rex で起動','Rex launch'),working:tr('Working を検出','Working detected')};
+  const session=entry.agents?.sessions?.[origin.session_id]||origin.session_id;
+  const pane=origin.pane!=='shell'&&origin.pane!==session&&origin.pane;
+  return [labels[origin.kind],session,pane,origin.block_id?.slice(-6)].filter(Boolean).join(' · ');
+}
+let seenResume;
+function drawChanges(t){
+  const changes=t&&!t.paused&&state.scope!=='off'?t.timeline?.changes||[]:[];
+  const button=$('resumeChanges'),list=$('changeList');
+  const resume=t?.timeline?.pauses?.at(-1)?.ended_ms;
+  button.hidden=!changes.length||resume!=null&&resume===seenResume;
+  $('summary').hidden=!button.hidden;
+  const key=JSON.stringify([state.language,t?.started_ms,resume,changes]);
+  if(list.dataset.key===key)return;
+  list.dataset.key=key;
+  list.hidden=true;
+  list.replaceChildren();
+  if(!changes.length)return;
+  const done=changes.filter(c=>c.state==='done').length;
+  const unknown=changes.filter(c=>c.state==='unknown').length;
+  const pending=changes.length-done-unknown;
+  button.textContent=[tr('再開時','At resume'),done&&tr('完了 ','Done ')+done,
+    pending&&tr('要確認 ','Pending ')+pending,unknown&&tr('未確認 ','Unknown ')+unknown].filter(Boolean).join(' · ')+' ›';
+  list.append(node('h3',tr('再開時の変化','Changes at resume')));
+  for(const {work,state:status} of changes){
+    const name=agentName(t.agents,work).primary;
+    list.append(inboxRow({...work,recorded_name:name,session_label:t.agents.sessions[work.session_id],
+      state:status==='permission'?'blocked':status,kind:status}));
+  }
+}
+$('resumeChanges').onclick=()=>{
+  if($('resumeChanges').hidden)return;
+  seenResume=state.timer.timeline.pauses.at(-1)?.ended_ms;
+  switchPage('rex');
+  $('changeList').hidden=false;
+};
+function draw() {
+  if(!state) return;
+  const t=state.timer, current=t?.mode||mode, rest=current==='Break';
+  $('timer').dataset.mode=current;
+  const volume=rest?state.config.break_volume:state.config.volume;
+  $('soundLabel').textContent=rest?tr('休憩の秒針音','Break tick'):tr('秒針音','Tick');
+  if(!$('volume').matches(':active')){
+    $('volume').value=volume;
+    $('level').value=volume?volume+'%':tr('オフ','Off');
+  }
+  document.querySelectorAll('button[data-mode]').forEach(b=>{
+    b.setAttribute('aria-pressed',b.dataset.mode===current);
+    b.disabled=!!t&&b.dataset.mode!==current;
+  });
+  $('duration').hidden=!!t||current==='Flow';
+  $('hint').hidden=!$('duration').hidden;
+  $('hint').textContent=t?.paused?tr('一時停止中','Paused'):current==='Flow'?tr('カウントアップ','Count up'):rest?tr('ひと休み','Take a break'):tr('残り時間','Remaining');
+  $('phase').textContent=t?.long?tr('長い休憩','Long break'):modes[current];
+  $('phase').title=originText(t);
+  $('clock').textContent=t?.clock||String(lengths[current]||0).padStart(2,'0')+':00';
+  $('arc').style.strokeDashoffset=t?.limit?String(100*t.elapsed/t.limit):'0';
+  $('task').textContent=t?.task||(rest?tr('ひと休み','Take a break'):current==='Review'?tr('成果物の確認','Review results'):state.selected||(state.scope==='off'?tr('開始時刻を自動で記録','Named by start time'):tr('Rex の作業名を自動で記録','Named automatically from Rex')));
+  if(!t&&current==='Focus'&&state.config.auto_start&&state.scope!=='off'&&!state.selected)
+    $('task').textContent=tr('Rex のエージェント起動・稼働で自動開始','Auto-start on Rex agent launch or activity');
+  if(rest&&t)$('task').textContent=state.config.auto_focus?
+    tr('休憩後、集中 '+state.minutes+'分を自動開始','Next · '+state.minutes+' min focus starts automatically'):
+    tr('休憩後は待機します','Ready after the break');
+  $('task').title=$('task').textContent;
+  $('start').hidden=!!t;
+  const pauseResume=$('pauseResume');
+  pauseResume.hidden=!t;
+  pauseResume.classList.toggle('pause',!t?.paused);
+  pauseResume.textContent=t?.paused?tr('再開','Resume'):tr('ストップ','Pause');
+  pauseResume.title=t?.paused?tr('続きから再開','Resume this timer'):tr('時間を保持して一時停止','Pause this timer without ending it');
+  $('finish').hidden=!t;
+  $('complete').hidden=!t||rest;
+  const done=state.today.completed;
+  $('todayCount').textContent=tr('今日 '+done+' 回','Today '+done);
+  $('summary').replaceChildren();
+  drawChanges(t);
+  if(!rest||t) {
+    if(state.note&&!t) {
+      const memo=node('small',tr('次は　','Next · ')+state.note,'grow');
+      memo.title=state.note;
+      memo.style.maxWidth='280px';
+      $('summary').append(memo);
+    } else {
+      if(!rest)for(let i=0;i<cycle;i++) $('summary').append(node('span','',i<(done%cycle||(done?cycle:0))?'dot filled':'dot'));
+      const hint=t?(t.paused?tr('右クリックで再開','Right-click to resume'):tr('右クリックで一時停止','Right-click to pause')):
+        tr(cycle+' 回ごとに長い休憩','Long break every '+cycle+' rounds');
+      $('summary').append(node('small',hint));
+    }
+  }
+  $('browser').hidden=quiet();
+  $('checkInbox').hidden=!focusing()||state.scope==='off';
+  $('checkInbox').textContent=checkingInbox?tr('稼働中に戻る','Back to active'):tr('報告を見る','View updates');
+  $('startReview').hidden=!!t;
+  $('nextFocus').hidden=handoffSince==null||!!t;
+  $('rexHeading').textContent=handoffSince!=null?tr('休憩明け','Welcome back'):tr('Rex のペイン','Rex panes');
+  if(t?.mode==='Review')$('rexHeading').textContent=(t.paused?tr('一時停止中','Paused'):modes.Review)+' · '+t.clock;
+  drawActivity(t);
+  if(checkingInbox){
+    $('liveRex').hidden=true;
+    $('rexHeading').textContent=modes[t.mode]+' · '+t.clock;
+  }
+  $('quiet').hidden=!quiet()||!$('liveRex').hidden;
+  $('reload').disabled=quiet()||busy;
+}
+const clockTime=ms=>new Date(ms).toLocaleTimeString(tr('ja-JP','en-GB'),{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+const modeColor=m=>({Flow:'#9c6acc',Review:'#5577cf',Break:'#26947b'})[m]||'var(--accent)';
+const entryStart=e=>e.started_ms||e.ended_ms-e.elapsed_ms;
+function showDetail(target) {
+  const card=target.closest('article.viewing');
+  if(card&&target.classList.contains('work'))closeRound();
+  target.tabIndex=-1;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:target.matches('article')?'start':'center'});
+}
+function parallelStats(p) {
+  const overlap=elapsedTime(p.overlap_ms);
+  return tr('最大 '+p.peak+' 件 · 並列 '+overlap,'Peak '+p.peak+' · Overlap '+overlap);
+}
+$('backToMap').onclick=()=>document.querySelector('main').scrollTop=0;
+let fullDay=false,selectedStart,selectedDay,requestedDate;
+function showDay(day){
+  closeRound();
+  selectedDay=day;
+  selectedStart=undefined;
+  fullDay=false;
+  $('older').replaceChildren();
+  drawLists();
+  document.querySelector('main').scrollTop=0;
+}
+function showToday(){
+  requestedDate=undefined;
+  showDay(undefined);
+}
+$('showToday').onclick=showToday;
+$('reportDate').onchange=()=>{
+  const date=$('reportDate').value;
+  if(!date||date===state.date){showToday();return}
+  requestedDate=date;
+  send('day',{date});
+};
+$('range').onclick=()=>{
+  fullDay=!fullDay;
+  drawLists();
+};
+$('mapSession').onchange=()=>{
+  selectedStart=Number($('mapSession').value);
+  fullDay=false;
+  drawLists();
+};
+function roadmap(entries) {
+  const chart=$('roadmap');
+  chart.replaceChildren();
+  $('overview').hidden=$('backToMap').hidden=!entries.length;
+  if(!entries.length)return;
+  const first=Math.min(...entries.map(entryStart));
+  const last=Math.max(first+1,...entries.map(e=>e.ended_ms??state.now));
+  const recent=entries.find(e=>entryStart(e)===selectedStart)||
+    entries.find(e=>['Focus','Flow'].includes(e.mode))||entries[0];
+  const zoom=!fullDay||entries.length===1;
+  const picker=$('mapSession');
+  const parallel=recent.agents?.parallel;
+  $('mapStats').textContent=zoom&&parallel?.peak?parallelStats(parallel):'';
+  $('details').onclick=()=>{
+    if(zoom)showDetail($('history').children[entries.indexOf(recent)]);
+    else $('history').scrollIntoView({block:'start'});
+  };
+  $('range').hidden=picker.hidden=entries.length===1;
+  $('range').setAttribute('aria-pressed',!zoom);
+  $('range').textContent=zoom?tr(selectedDay?'全日':'今日','Day'):tr('戻る','Back');
+  $('range').title=zoom?tr('一日全体を表示','Show the whole day'):tr('選んだ計測を拡大','Zoom to selected session');
+  const options=entries.map(e=>[entryStart(e),clockTime(entryStart(e)).slice(0,5)+' · '+modes[e.mode]]);
+  const key=JSON.stringify([zoom,options]);
+  if(picker.dataset.key!==key){
+    picker.dataset.key=key;
+    const labels=new Set(),duplicates=new Set();
+    for(const [,label] of options){
+      if(labels.has(label))duplicates.add(label);
+      labels.add(label);
+    }
+    picker.replaceChildren(...options.map(([id,label])=>
+      new Option(duplicates.has(label)?clockTime(id)+label.slice(5):label,String(id))));
+    if(!zoom){
+      const day=new Option(tr('一日全体','Whole day'),'');
+      day.disabled=true;
+      picker.prepend(day);
+    }
+  }
+  picker.value=zoom?String(entryStart(recent)):'';
+  const from=zoom?entryStart(recent):first;
+  const until=zoom?Math.max(from+1,recent.ended_ms??state.now):last;
+  const scale=100/(until-from);
+  const axis=node('div','','mapRow mapAxis');
+  const times=node('div','','axis');
+  for(const f of [0,.5,1]){
+    const stamp=clockTime(from+(until-from)*f);
+    times.append(node('span',until-from<180000?stamp:stamp.slice(0,5)));
+  }
+  axis.append(node('small',tr('作業 / エージェント','Work / Agent')),times,node('small',tr('実測','Duration')));
+  chart.append(axis);
+  const lanes=new Map();
+  function lane(key,name,subtitle,work){
+    if(lanes.has(key))return lanes.get(key);
+    const row=node('div','',key?'mapRow agentTrack':'mapRow timerTrack');
+    const label=node(work?'button':'span','','mapName');
+    label.append(node('span',name,'workName'));
+    if(subtitle)label.append(node('small',subtitle,'grow'));
+    if(work)linkPane(label,work,name+' · '+subtitle);
+    const track=node('div','','track');
+    const duration=node('span','','mapDuration');
+    row.append(label,track,duration);
+    chart.append(row);
+    const lane={track,duration,total:0,live:false,point:false,measured:false};
+    lanes.set(key,lane);
+    return lane;
+  }
+  const timers=lane('',zoom?modes[recent.mode]:tr('計測枠','Sessions'));
+  return (entry,target,work)=>{
+    if(zoom&&entry!==recent)return;
+    const live=work?work.ended_ms===null&&!entry.ended_ms&&!entry.paused&&entry.active!=null:!entry.ended_ms&&!entry.paused;
+    let line=timers, name=modes[entry.mode];
+    let start=entryStart(entry),end=entry.ended_ms??state.now;
+    if(work){
+      const {workName,session,pane}=agentName(entry.agents,work);
+      const subtitle=[work.app,pane!==workName&&pane,work.record_id,workName!==session&&session].filter(Boolean).join(' · ');
+      line=lane(recordKey(work)+workName,workName,subtitle,work);
+      name=workName+' · '+subtitle;
+      start=work.at_ms;
+      // Legacy records only have a timestamp. Show a point, never a guessed duration.
+      end=work.ended_ms??(live?state.now:'ended_ms' in work?entry.agents.parallel.as_of_ms:start);
+    }
+    const point=work&&!('ended_ms' in work);
+    const length=work?Math.max(0,end-start):entry.elapsed_ms??entry.elapsed??Math.max(0,end-start);
+    line.live||=live;
+    line.point||=!!point;
+    line.measured||=!point;
+    line.total+=length;
+    line.duration.textContent=line.measured?(line.point?'≥ ':'')+elapsedTime(line.total):tr('時刻のみ','Point');
+    if(line.live)line.duration.append(node('small',tr('● 稼働中','● Live')));
+    const pieces=[];
+    let cursor=start;
+    if(!work)for(const pause of entry.timeline?.pauses||[]){
+      if(pause.started_ms>cursor)pieces.push([cursor,Math.min(end,pause.started_ms)]);
+      cursor=Math.max(cursor,pause.ended_ms??end);
+    }
+    if(cursor<end||point||start===end)pieces.push([cursor,end]);
+    for(const [begin,until] of pieces){
+      const running=live&&until===end;
+      const bar=node('button','',running?'live':point?'point':'');
+      const color=work?(live?'#229879':'#6682c8'):modeColor(entry.mode);
+      bar.style.setProperty('--mark',color);
+      const left=Math.min(100,Math.max(0,(begin-from)*scale));
+      const minWidth=!work&&entry.timeline?.pauses?.length?1:7;
+      bar.style.left='min(calc(100% - '+minWidth+'px), '+left+'%)';
+      bar.style.width='max('+minWidth+'px, '+Math.min(100-left,Math.max(0,(until-begin)*scale))+'%)';
+      bar.title=name+' · '+clockTime(begin)+(running?tr(' – 稼働中',' – Running'):until>begin?' – '+clockTime(until):'')+
+        (point?tr(' · 時刻のみ',' · Point only'):' · '+elapsedTime(entry.timeline?.pauses?.length?until-begin:length));
+      bar.setAttribute('aria-label',bar.title);
+      bar.onclick=()=>showDetail(target);
+      line.track.append(bar);
+    }
+  };
+}
+// Keep a snapshot for just the selected card. Redrawing clock ticks must
+// neither repeat the query nor let a late reply reopen a closed card.
+let roundView,roundPending;
+function closeRound(){
+  roundView=undefined;
+  for(const card of document.querySelectorAll('article.viewing'))paintRound(card);
+}
+function checkRound(card){
+  if(roundPending!=null)return;
+  closeRound();
+  roundPending=Number(card.dataset.start);
+  roundView={started_ms:roundPending};
+  paintRound(card);
+  send('round',{started_ms:roundPending});
+}
+function paintRound(card){
+  const open=roundView?.started_ms===Number(card.dataset.start);
+  card.classList.toggle('viewing',open);
+  const button=card.querySelector('.roundCheck');
+  button.textContent=open?tr('稼働記録に戻る','Back to history'):tr('いまの状況','Check now');
+  button.setAttribute('aria-expanded',open);
+  const report=card.querySelector('.roundReport');
+  report.replaceChildren();
+  if(!open)return;
+  if(roundPending!=null){
+    report.append(node('small',tr('この回のエージェントを確認中…','Checking agents from this session…')));
+    return;
+  }
+  const checked=node('div','','checked');
+  const caption=roundView.error?tr('記録を確認できません','Cannot read this session'):
+    tr('Rex で確認 · ','Checked in Rex · ')+clockTime(roundView.checked_ms);
+  const refresh=node('button',tr('更新 ↻','Refresh ↻'),'refreshRound');
+  refresh.onclick=()=>checkRound(card);
+  checked.append(node('small',caption),refresh);
+  report.append(checked);
+  for(const item of roundView.items||[])report.append(inboxRow(item));
+}
+function addTimelineNotes(card,e){
+  const timeline=e.timeline||{},a=e.agents;
+  const notes=[];
+  if(timeline.origin)notes.push(originText(e));
+  if(a?.working?.length){
+    const count=new Set(a.working.map(recordKey)).size;
+    const n=a.parallel?.runs?.length;
+    notes.push(tr(count+'件','Agents '+count)+(n==null?'':tr('・'+n+'区間',' · Runs '+n)));
+  }
+  const note=(text,pending=false)=>card.append(node('small',text,'sessionNote'+(pending?' pending':'')));
+  if(notes.length)note(notes.join(' · '));
+  function range(start,end){
+    const until=end??e.ended_ms??state.now;
+    return clockTime(start)+' – '+(end==null?tr('継続中','Ongoing'):clockTime(end))+' · '+elapsedTime(until-start);
+  }
+  const pauses=timeline.pauses||[];
+  if(pauses.length){
+    const total=pauses.reduce((sum,p)=>sum+(p.ended_ms??e.ended_ms??state.now)-p.started_ms,0);
+    const details=node('details');
+    details.append(node('summary',tr('一時停止 '+pauses.length+'回','Pauses '+pauses.length)+' · '+elapsedTime(total),'sessionNote'));
+    for(const p of pauses)details.append(node('small',range(p.started_ms,p.ended_ms),'sessionNote'));
+    card.append(details);
+  }
+  for(const w of timeline.waits||[]){
+    const kind=w.kind==='permission'?tr('承認待ち','Approval'):tr('入力待ち','Input');
+    const result=w.resolved?tr('解消','Resolved'):w.ended_ms==null?tr('未解消','Pending'):tr('解消未確認','Resolution unknown');
+    note([kind,result,w.work.app,agentName(a,w.work).primary,range(w.work.at_ms,w.ended_ms)].join(' · '),!w.resolved);
+  }
+  for(const g of timeline.gaps||[]){
+    note([tr('未観測','Not observed'),g.host||tr('このMac','This Mac'),range(g.started_ms,g.ended_ms)].join(' · '));
+  }
+}
+function timelineEntry(e,past=false,plot) {
+  const card=node('article','');
+  const start=entryStart(e);
+  card.dataset.start=start;
+  const day=past?new Date(start).toLocaleDateString(tr('ja-JP','en-GB'))+'　':'';
+  const end=e.ended_ms?clockTime(e.ended_ms):e.paused?tr('一時停止中','Paused'):tr('計測中','Running');
+  card.style.setProperty('--mark',modeColor(e.mode));
+  plot?.(e,card);
+  const copy=node('button',tr('コピー','Copy'),'copyEntry');
+  copy.title=tr('この記録を Markdown でコピー','Copy this session as Markdown');
+  copy.setAttribute('aria-label',copy.title+' · '+clockTime(start));
+  copy.onclick=()=>send('copy',{started_ms:start});
+  card.append(copy);
+  card.append(node('small',day+clockTime(start)+' – '+end+'　'+modes[e.mode]));
+  if(e.ended_ms){
+    const elapsed=elapsedTime(e.elapsed_ms);
+    const early=!e.completed&&e.mode!=='Flow';
+    const outcome=e.manual?tr(' 手動完走',' Marked complete'):early?tr(' 途中終了',' Ended early'):'';
+    card.append(node('small',' · '+elapsed+outcome));
+  }
+  card.append(node('b',e.task));
+  addTimelineNotes(card,e);
+  if(['Focus','Flow'].includes(e.mode)){
+    const a=e.agents, p=a.parallel;
+    const canCheck=state.scope!=='off'&&a.working.some(w=>state.scope==='all'||w.session_id===state.scope);
+    if(p?.peak||canCheck) {
+      const summary=node('div','','parallel');
+      if(p?.peak){
+        const stats=node('span',parallelStats(p));
+        stats.title=tr('2 件以上が同時に Working だった時間','Time with two or more active agents');
+        summary.append(stats);
+      }
+      card.append(summary);
+      if(canCheck){
+        const check=node('button','','roundCheck');
+        check.title=tr('この回に稼働したエージェントの現在の報告','Current reports for agents in this session');
+        check.onclick=()=>card.classList.contains('viewing')?closeRound():checkRound(card);
+        summary.append(check);
+        card.append(node('div','','reports roundReport'));
+        paintRound(card);
+      }
+    }
+    const runs=[...p?.runs||[]].sort((a,b)=>(a.ended_ms!=null)-(b.ended_ms!=null));
+    const measured=new Set(runs.map(recordKey));
+    for(const w of a.working)if(!measured.has(recordKey(w)))runs.push(w);
+    for(const w of runs) {
+      const row=node('div','','work');
+      const text=identity(a,w);
+      plot?.(e,row,w);
+      if(w.span){
+        const total=elapsedTime((w.ended_ms??p.as_of_ms)-w.span.since_ms);
+        text.append(node('small',tr(w.span.rounds+'回の集中で継続 '+total,w.span.rounds+' rounds · '+total+' ongoing'),'runtime'));
+      }
+      const time=node('small',w.at_ms===start?tr('開始時から稼働','At start'):clockTime(w.at_ms));
+      if('ended_ms' in w) {
+        const running=w.ended_ms==null;
+        const length=elapsedTime((w.ended_ms??p.as_of_ms)-w.at_ms);
+        if(running&&e.active!=null)time.append(node('small',tr('● 稼働中','● Active'),'runtime'));
+        time.append(node('small',length,running?'runtime':''));
+      }
+      row.append(time,text);
+      card.append(row);
+    }
+    if(!a.working.length){
+      const partial=a.missed||a.unavailable_hosts?.length||e.timeline?.gaps?.length;
+      const activity=!a.observed?tr('未観測','Not observed'):partial?tr('一部未確認','Partly observed'):tr('稼働なし','No activity');
+      card.append(node('small',activity+(e.stopped_idle?tr(' · 自動停止',' · Auto-stopped'):'')));
+    }
+    if(a.missed) card.append(node('small',tr('　取得失敗あり',' · Incomplete')));
+  }
+  return card;
+}
+function drawLists() {
+  const day=selectedDay?.day||state.today;
+  $('reportDate').value=requestedDate||selectedDay?.reportDate||state.date||'';
+  $('showToday').hidden=!selectedDay;
+  $('dayHeading').textContent=selectedDay?tr('終了分','Finished'):tr('今日の記録','Today');
+  $('totals').replaceChildren();
+  for(const [key,label] of [['focus_ms',tr('集中','Focus')],['review_ms',tr('レビュー','Review')],['break_ms',tr('休憩','Break')]]) {
+    const el=node('div',label);
+    el.append(node('b',Math.floor(day[key]/60000)+tr(' 分',' min')));
+    $('totals').append(el);
+  }
+  const expanded=new Set([...$('history').querySelectorAll('details[open]')].map(d=>d.closest('article').dataset.start));
+  $('history').replaceChildren();
+  const entries=!selectedDay&&state.timer?[state.timer,...day.entries]:day.entries;
+  const plot=roadmap(entries);
+  if(!entries.length) $('history').append(node('p',selectedDay?tr('この日の記録はありません。','No sessions on this day.'):tr('計測を始めると、ここに作業が並びます。','Start a timer to see your activity here.')));
+  for(const e of entries) $('history').append(timelineEntry(e,false,plot));
+  for(const d of $('history').querySelectorAll('details')){
+    if(expanded.has(d.closest('article').dataset.start))d.open=true;
+  }
+  if(!$('older').childElementCount) {
+    $('more').hidden=!!selectedDay||!state.more;
+    before=day.entries.at(-1)?.ended_ms||Date.now()+1;
+  }
+}
+let before;
+$('more').onclick=()=>send('earlier',{before});
+let inboxFilter='all',latestInbox;
+function resetInbox() {
+  latestInbox=undefined;
+  inboxFilter='all';
+  $('filters').hidden=$('previousWork').hidden=true;
+  $('rexInfo').textContent='';
+  $('rexList').replaceChildren();
+}
+function request(request,background=false) {
+  if(busy||quiet()) return;
+  busy=true;
+  $('session').disabled=$('reload').disabled=true;
+  if(!background)$('rexInfo').textContent=tr('Rex に接続中…','Connecting to Rex…');
+  send('rex',{request});
+}
+function loadRex() {request({op:'sessions'})}
+window.panelOpened=()=>{
+  if(checkingInbox){checkingInbox=false;draw()}
+  if(page==='rex'&&state&&state.scope!=='off')loadRex();
+};
+$('checkInbox').onclick=()=>{
+  if(!focusing())return;
+  checkingInbox=!checkingInbox;
+  draw();
+  if(checkingInbox)loadRex();
+};
+window.refreshVisibleInbox=()=>{
+  if(page!=='rex'||!state||state.scope==='off'||busy||quiet()||jumping)return;
+  if($('session').value)inbox(true);
+  else loadRex();
+};
+function inbox(background=false) {
+  const session=$('session').value;
+  if(latestInbox&&latestInbox.session!==session)resetInbox();
+  if(session)request({op:'inbox',session},background);
+  else inboxUnavailable(tr('Rex でセッションを開いてください。','Open a session in Rex.'));
+}
+const recordKey=r=>JSON.stringify([r.session_id,r.block_id,r.record_id,r.display_name||r.app]);
+function updateAge(updated) {
+  const minutes=Math.floor((state.now-updated)/60000);
+  if(minutes<0)return '';
+  if(minutes===0)return tr('更新 たった今','Just updated');
+  if(minutes<60)return tr('更新 '+minutes+'分前','Updated '+minutes+'m ago');
+  const hours=Math.floor(minutes/60);
+  if(hours<24)return tr('更新 '+hours+'時間前','Updated '+hours+'h ago');
+  const days=Math.floor(hours/24);
+  return tr('更新 '+days+'日前','Updated '+days+'d ago');
+}
+function drawRunTimes(){
+  if(page!=='rex'||quiet())return;
+  for(const time of $('rexList').querySelectorAll('[data-updated]')){
+    const text=updateAge(Number(time.dataset.updated));
+    if(time.textContent!==text)time.textContent=text;
+  }
+  const current=state.ongoing;
+  for(const label of $('rexList').querySelectorAll('[data-run]')){
+    const run=current?.items.find(r=>recordKey(r)===label.dataset.run);
+    label.textContent=run?.rounds>0&&state.now-current.as_of_ms<=15000
+      ?tr(run.rounds+'回','×'+run.rounds)+' · '+elapsedTime(state.now-run.at_ms)+' · ':'';
+  }
+}
+function offerPreviousWork() {
+  const index=state.today.entries.findIndex(e=>e.ended_ms&&e.mode!=='Break'&&entryStart(e)===handoffSince);
+  $('previousWork').hidden=index<0;
+  if(index<0)return;
+  $('previousWork').title=state.today.entries[index].task;
+  $('previousWork').onclick=()=>{
+    showToday();
+    switchPage('today');
+    const entry=$('history').children[index+(state.timer?1:0)];
+    if(entry)showDetail(entry);
+  };
+}
+function inboxUnavailable(reason) {
+  resetInbox();
+  $('rexInfo').textContent=reason;
+  offerPreviousWork();
+}
+function inboxRow(item) {
+  const labels={blocked:tr('入力待ち','Blocked'),error:tr('エラー','Error'),working:tr('作業中','Working'),done:tr('完了','Done'),
+    unreported:tr('報告なし','No report'),unavailable:tr('取得不可','Unavailable'),unknown:tr('未確認','Unknown')};
+  const status=item.state==='blocked'&&item.kind==='permission'?tr('承認待ち','Approval'):labels[item.state];
+  const pane=item.label==='shell'?'':item.label;
+  const title=item.recorded_name||item.title||pane||item.block_id.slice(-6);
+  const session=item.session_label||item.session_id.slice(-6);
+  const detail=[item.display_name||item.app,item.title!==title&&item.title,pane!==title&&pane,session,item.record_id].filter(Boolean).join(' · ');
+  const available=!['unreported','unavailable','unknown'].includes(item.state);
+  const row=node(available?'button':'div','','line');
+  const label=node('span',title,'caption grow');
+  const secondary=node('small',detail,'grow');
+  const time=node('span','','updated');
+  if(item.state==='working'){
+    const duration=node('span','');
+    duration.dataset.run=recordKey(item);
+    secondary.prepend(duration);
+  }else if(item.updated_ms!=null){
+    time.dataset.updated=item.updated_ms;
+    time.textContent=updateAge(item.updated_ms);
+    time.title=new Date(item.updated_ms).toLocaleString(tr('ja-JP','en-GB'));
+  }
+  label.append(secondary);
+  if(available)linkPane(row,item,title+' · '+detail);
+  else row.title=title+' · '+detail;
+  row.append(node('b',status,item.state),label,time);
+  return row;
+}
+function drawInbox() {
+  if(!latestInbox)return;
+  const {items,unavailable}=latestInbox.rex;
+  const labels={all:tr('全件','All'),pending:tr('要確認','Pending'),done:tr('完了','Done'),working:tr('稼働','Active')};
+  const groups={all:[],pending:[],done:[],working:[]};
+  for(const item of items){
+    if(handoffSince!=null&&item.state==='done'&&item.updated_ms!=null&&item.updated_ms<handoffSince)continue;
+    groups.all.push(item);
+    const group=['blocked','error'].includes(item.state)?'pending':item.state;
+    groups[group].push(item);
+  }
+  $('filters').hidden=!groups.all.length;
+  for(const button of $('filters').children){
+    const key=button.dataset.filter;
+    const count=groups[key].length;
+    button.textContent=labels[key]+' '+count;
+    button.classList.toggle('needsAction',key==='pending'&&count>0);
+    button.setAttribute('aria-pressed',key===inboxFilter);
+  }
+  const rows=groups[inboxFilter];
+  const messages=[];
+  if(unavailable)messages.push(tr('取得失敗 '+unavailable,'Unavailable '+unavailable));
+  if(!rows.length&&!unavailable){
+    messages.push(inboxFilter==='pending'?tr('要確認の項目はありません。','Nothing needs your attention.'):
+      !groups.all.length?tr('現在の報告はありません。','No current updates.'):
+      tr('該当する項目はありません。','No matching items.'));
+  }
+  $('rexInfo').textContent=messages.join(' · ');
+  if(!groups.all.length)offerPreviousWork();
+  else $('previousWork').hidden=true;
+  $('rexList').replaceChildren(...rows.map(inboxRow));
+  drawRunTimes();
+}
+for(const button of $('filters').children){
+  button.onclick=()=>{inboxFilter=button.dataset.filter;drawInbox()};
+}
+function onRex(data) {
+  busy=false;
+  $('session').disabled=false;
+  $('reload').disabled=quiet();
+  if(quiet()) return;
+  if(data.rexError) {
+    inboxUnavailable(tr(data.rexError,'Could not connect to Rex. Refresh to retry.'));
+  } else if(data.rex.sessions) {
+    const selected=$('session').value||state.scope;
+    $('session').replaceChildren();
+    const restricted=handoffSince!=null&&state.scope!=='all';
+    if(!restricted)$('session').add(new Option(tr('すべてのセッション','All sessions'),'all'));
+    for(const s of data.rex.sessions) {
+      if(!restricted||s.session_id===state.scope)
+        $('session').add(new Option((s.label||tr('無題','Untitled'))+' · '+s.session_id.slice(-6),s.session_id));
+    }
+    if([...$('session').options].some(s=>s.value===selected)) $('session').value=selected;
+    inbox();
+  } else {
+    if(data.session!==$('session').value)return;
+    latestInbox=data;
+    drawInbox();
+  }
+}
+window.receive=data=>{
+  if(data.reportDate){
+    if(requestedDate===data.reportDate){requestedDate=undefined;showDay(data)}
+    return;
+  }
+  if(data.round){
+    if(roundPending!==data.round.started_ms)return;
+    roundPending=undefined;
+    if(roundView?.started_ms!==data.round.started_ms)return;
+    roundView=data.round;
+    for(const card of document.querySelectorAll('article.viewing'))paintRound(card);
+    return;
+  }
+  if(data.copied!==undefined){
+    message(data.copied?tr('Markdown をコピーしました','Markdown copied'):tr('コピーできませんでした','Could not copy Markdown'));
+    return;
+  }
+  if(data.focused||data.focusError){
+    jumping=false;
+    if(data.focused)send('hide');
+    else message(tr(data.focusError,data.focusErrorEn||'Could not open the pane. Check Rex and try again.'));
+    return;
+  }
+  if(data.error){message(tr(data.error,'Could not apply this action. Check the timer and try again.'));return}
+  if(data.earlier){
+    if(selectedDay)return;
+    for(const e of data.earlier) { $('older').append(timelineEntry(e,true));before=e.ended_ms; }
+    $('more').hidden=!data.more;
+    return;
+  }
+  if(!data.today){onRex(data);return}
+  const last=data.today.entries[0], ended=last?.ended_ms;
+  const languageChanged=!state||state.language!==data.language;
+  const changed=!state||previousEnd!==ended||(!data.timer&&!!state.timer);
+  const wasQuiet=quiet();
+  const settled=data.ongoing?.items.length<state?.ongoing?.items.length;
+  const afterBreak=last?.mode==='Break'&&last.completed&&data.scope!=='off';
+  const returning=changed&&!data.timer&&afterBreak;
+  const started=!!data.timer&&state?.timer?.started_ms!==data.timer.started_ms;
+  if(started||!data.timer||data.timer.mode!==state?.timer?.mode)checkingInbox=false;
+  if(state&&data.scope!==state.scope){
+    closeRound();
+    $('older').replaceChildren();
+    $('session').replaceChildren();
+    resetInbox();
+    if(page==='rex')switchPage('timer');
+  }
+  if(changed||data.scope!==state?.scope)handoffSince=undefined;
+  if(afterBreak&&changed){
+    const preceding=data.today.entries[1];
+    handoffSince=preceding?.ended_ms===last.started_ms?preceding.started_ms:last.started_ms;
+    $('session').replaceChildren();
+    resetInbox();
+  }
+  const selectionChanged=!state||state.selected!==data.selected||state.minutes!==data.minutes;
+  const breaksChanged=!state||state.config.short_break_minutes!==data.config.short_break_minutes||
+    state.config.long_break_minutes!==data.config.long_break_minutes||state.config.long_break_every!==data.config.long_break_every;
+  if(!state||state.minutes!==data.minutes) lengths.Focus=data.minutes;
+  state=data;
+  cycle=data.config.long_break_every;
+  if(languageChanged) {
+    localize();
+    $('older').replaceChildren();
+    if(page==='rex')loadRex();
+  }
+  if(breaksChanged) lengths.Break=data.config.short_break_minutes;
+  if(changed&&!data.timer) {
+    lengths.Break=data.config.short_break_minutes;
+    selectMode('Focus');
+    $('older').replaceChildren();
+  } else if((selectionChanged||languageChanged||breaksChanged)&&!data.timer) selectMode(mode);
+  previousEnd=ended;
+  draw();
+  const tick=state.timer&&!state.timer.paused&&page==='today'?Math.floor(state.now/5000):0;
+  const key=JSON.stringify(selectedDay?[state.language,state.scope,selectedDay.reportDate]:
+    [tick,state.language,state.scope,state.selected,state.date,state.today,state.timer?.started_ms,state.timer?.task,state.timer?.paused,state.timer?.agents,state.timer?.timeline]);
+  if(key!==renderKey){drawLists();renderKey=key}
+  if(returning)switchPage('rex');
+  else if(started&&page==='rex'&&quiet())switchPage('timer');
+  else if(wasQuiet&&!quiet()&&page==='rex')loadRex();
+  else if(page==='rex'&&handoffSince!=null&&settled&&!document.hidden)inbox();
+  drawRunTimes();
+};
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>switchPage(b.dataset.page));
+document.querySelectorAll('button[data-mode]').forEach(b=>b.onclick=()=>{if(!state?.timer)selectMode(b.dataset.mode)});
+$('minutes').onchange=()=>{lengths[mode]=Number($('minutes').value);draw();prepare()};
+$('activityHistory').onclick=()=>{
+  showToday();
+  switchPage('today');
+};
+$('copyDay').onclick=()=>send('copy',{date:selectedDay?.reportDate});
+$('start').onclick=e=>{if(e.detail<2&&state&&!state.timer)send('timer',{action:startAction()})};
+$('nextFocus').onclick=()=>{if(state&&!state.timer){selectMode('Focus');$('start').click()}};
+$('startReview').onclick=()=>{if(state&&!state.timer){selectMode('Review');$('start').click()}};
+$('finish').onclick=e=>{if(e.detail<2&&state?.timer)act('stop')};
+$('pauseResume').onclick=e=>{if(e.detail<2&&state?.timer)act(state.timer.paused?'resume':'pause')};
+$('complete').onclick=e=>{if(e.detail<2&&state?.timer)act('complete')};
+$('config').onclick=()=>send('settings');
+$('volume').oninput=()=>{$('level').value=Number($('volume').value)?$('volume').value+'%':tr('オフ','Off')};
+$('volume').onchange=()=>act('sound',{volume:Number($('volume').value),breaks:$('timer').dataset.mode==='Break'});
+$('session').onchange=()=>inbox();
+$('reload').onclick=loadRex;
+$('quit').onclick=()=>send('quit');
+document.addEventListener('keydown',e=>{
+  if(e.metaKey&&e.key.toLowerCase()==='r'){e.preventDefault();location.reload();return}
+  if(e.metaKey&&e.key===','){e.preventDefault();send('settings')}
+  if(e.key==='Escape'){send('hide')}
+});
+send('ready');
+</script>
+</body>
+</html>

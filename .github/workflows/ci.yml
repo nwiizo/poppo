@@ -1,0 +1,33 @@
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare the build tools
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          command -v magick || brew install imagemagick
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - run: cargo test --locked --workspace --all-targets
+      - name: Build and verify both macOS architectures
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          sh macos/bundle.sh --universal
+          cd target
+          shasum -a 256 -c Poppo-macOS-universal.zip.sha256

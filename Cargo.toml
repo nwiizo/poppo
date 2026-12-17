@@ -1,0 +1,31 @@
+[package]
+name = "poppo"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+description = "Rex で集中・休憩・レビューを切り替えるポモドーロタイマー"
+repository = "https://github.com/nwiizo/poppo"
+license-file = "LICENSE"
+
+[dependencies]
+anyhow = "1"
+jiff = "0.2"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+tao = "0.34"
+wry = { version = "0.53", default-features = false, features = ["protocol"] }
+tray-icon = { version = "0.28", default-features = false }
+objc2 = "0.6"
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSSound", "NSPasteboard"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSData", "NSString"] }
+
+# Cocoa's event loop must run on the main thread.
+[[test]]
+name = "reload"
+harness = false

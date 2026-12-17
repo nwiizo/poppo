@@ -1,0 +1,12 @@
+/target/
+.DS_Store
+.env
+.env.*
+/state.json
+/poppo.lock
+/poppo.md
+*.log
+*.jsonl
+/logs/
+*.app/
+*.dmg
