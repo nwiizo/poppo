@@ -16,23 +16,34 @@ macOS 12 以降向け。Apple Silicon と Intel Mac に対応。アプリと CLI
 
 ```sh
 brew install --cask nwiizo/tap/poppo
-open -a Poppo
+open /Applications/Poppo.app
 ```
 
-メニューバーに赤い鳥が表示されたら、右クリックで開始、もう一度押すと一時停止。左クリックで残り時間や記録、設定を開く。ターミナルでは `poppo --version` と `poppo status` で確認できる。
+Homebrew がアプリ内の実行ファイルに `poppo` コマンドのリンクを作る。アプリの保存先を変更している場合は、その場所から開く。手動で入れた旧版を使っている場合は、旧版を終了してから新しい方を開く。
+
+### 初回起動
+
+**アプリと CLI は同じ実行ファイルを使う。** 配布版はアドホック署名で、Apple の公証を受けていない。Homebrew でインストールに成功しても、macOS が両方の起動を止めることがある。アプリが開かない場合や、CLI に `killed` と表示された場合は、[配布元と ZIP の SHA-256](https://github.com/nwiizo/poppo/releases/latest) を確認し、[Apple の案内](https://support.apple.com/ja-jp/guide/mac-help/mh40616/mac)を参照。入手したアプリを信頼できる場合に限り、「システム設定 → プライバシーとセキュリティ」で Poppo の起動を許可する。
+
+メニューバーに鳥が表示されたら、ターミナルで次のコマンドを実行する。旧版も入っている場合は、`command -v poppo` が Homebrew の `$(brew --prefix)/bin/poppo` を指すか確認する。
+
+```sh
+poppo --version
+poppo status
+```
+
+鳥を右クリックすると開始し、もう一度押すと一時停止する。左クリックで残り時間や記録、設定を開く。
 
 ### ZIP から入れる
 
 1. [Poppo をダウンロード](https://github.com/nwiizo/poppo/releases/latest/download/Poppo-macOS-universal.zip)して展開する。
-2. `Poppo.app` を「アプリケーション」に移動して開く。
+2. `Poppo.app` を「アプリケーション」に移動して開き、[初回起動](#初回起動)の手順を確認する。
 3. CLI も使う場合は、次のコマンドでアプリ内の実行ファイルにリンクを作る。`~/.local/bin` を PATH に含めておく。
 
 ```sh
 mkdir -p "$HOME/.local/bin"
 ln -s /Applications/Poppo.app/Contents/MacOS/poppo "$HOME/.local/bin/poppo"
 ```
-
-配布版はアドホック署名で、Apple の公証を受けていない。初回起動時に開発元の確認を求められたら、入手先を確かめてから [Apple の案内](https://support.apple.com/ja-jp/guide/mac-help/mh40616/mac)を参照。ZIP と SHA-256 は [Releases](https://github.com/nwiizo/poppo/releases/latest) に掲載している。
 
 ### Mac にログインしたら自動で起動する
 
@@ -49,6 +60,8 @@ poppo login off   # 自動起動を解除
 ### 更新とアンインストール
 
 Poppo を終了してから、Homebrew で入れた場合は `brew upgrade --cask nwiizo/tap/poppo` で更新する。ZIP 版はアプリを新しいものと入れ替える。
+
+同じ Mac、同じユーザー、同じ保存先なら、過去の履歴と一時停止中のタイマーをそのまま引き継ぐ。更新後は「記録」で以前に使った日を選ぶか、`poppo report --date YYYY-MM-DD --json` でその日の記録を確認できる。
 
 削除するときは、ログイン時の起動をオフにして Poppo を終了する。Homebrew 版は `brew uninstall --cask poppo`、ZIP 版はアプリと自分で作ったリンクを削除する。設定と計測履歴は `~/Library/Application Support/Poppo/` に残る。
 
@@ -229,6 +242,19 @@ Codex でスキルを使う場合は、アプリに同梱したディレクト�
 mkdir -p "$HOME/.codex/skills"
 ln -s /Applications/Poppo.app/Contents/Resources/skills/poppo "$HOME/.codex/skills/poppo"
 ```
+
+## アーキテクチャ
+
+```mermaid
+flowchart TB
+    Menu["メニューバー"] --> Engine["Poppo のタイマー"]
+    CLI["poppo CLI"] --> Engine
+    Rex["Rex（ローカル・リモート）"] -->|ペインの稼働状況| Engine
+    Engine <-->|読み書き| State[("state.json<br/>設定・タイマー・履歴")]
+    Engine -->|診断イベント| Logs[("poppo.jsonl")]
+```
+
+メニューバーのアプリが起動している間、Poppo は追跡対象の Rex からイベントを受け取る。自動開始がオンでタイマーが待機中なら、対象のエージェントが起動したときに集中を開始する。CLI からも同じタイマーを操作できる。[構成図と、起動から履歴保存までのシーケンス図（英語）](docs/c4doc/README.md)から対応するソースコードをたどれる。
 
 ## 2026年の集中と設計判断
 

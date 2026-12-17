@@ -1,0 +1,22 @@
+---
+title: "Container: Poppo — What do the menu bar and CLI share?"
+---
+flowchart TB
+    accTitle: Container: Poppo — What do the menu bar and CLI share#63;
+    n_user["Mac user #91;Person#93; — Controls focus sessions and checks activity."]:::observed
+    n_rex["Rex #91;Software system#93; — Reports agent activity in local and remote panes."]:::observed
+    n_mac["macOS #91;Software system#93; — Manages login items and their approval."]:::observed
+    subgraph b_poppo["Poppo [Software system]"]
+    n_app["Poppo.app #91;Container#93; / Rust — Runs as a menu bar app or a CLI command."]:::observed
+    n_state["state.json #91;Container#93; / JSON — Keeps settings#44; the current timer and past sessions."]:::observed
+    n_log["poppo.jsonl #91;Container#93; / JSON Lines — Stores rotating diagnostic events."]:::observed
+    end
+    n_user -->|"Controls the timer #91;Menu bar or CLI#93;"| n_app
+    n_app -->|"Reads and saves sessions #91;File lock and atomic replacement#93;"| n_state
+    n_app -->|"Subscribes to pane events #91;rex events --json#93;"| n_rex
+    n_app -->|"Logs startup and failures #91;Append and rotate#93;"| n_log
+    n_app -->|"Manages launch at login #91;SMAppService#93;"| n_mac
+    classDef observed fill:#e8f1fa,stroke:#28577c,color:#132f46
+    classDef inferred fill:#fff4de,stroke:#8a5100,color:#573300,stroke-dasharray:5 5
+    c4doc_legend["Legend (not a model element)<br/>Blue solid boxes: Observed<br/>Orange dashed boxes: Inferred<br/>Solid arrows: Observed<br/>Dotted arrows: Inferred<br/>Observed: cited source, not semantic proof<br/>Inferred: assumption requiring review<br/>Boundary labels name their C4 type<br/>Deployment nesting shows hosting"]
+    style c4doc_legend fill:#fff,stroke:#666,color:#222

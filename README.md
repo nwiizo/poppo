@@ -6,34 +6,44 @@ English · [日本語](README_ja.md)
 
 Right-click the bird to start a 25-minute session. Pick Flow to count up without a deadline. With [Rex](https://www.superlogical.com/rex), Poppo records working panes automatically, shows how many agents are running in parallel, and tells you which ones need input when you return. The timer also works on its own.
 
-<img src="docs/images/timer.png" width="320" alt="A Flow timer with one active agent and a summary of changes during a pause"> <img src="docs/images/rex.png" width="320" alt="The Rex tab shows a finished review, a pending approval and an active draft">
+<img src="docs/images/timer-en.png" width="320" alt="A Flow timer with one active agent and a summary of changes during a pause"> <img src="docs/images/rex-en.png" width="320" alt="Claude Code finished a review, Gemini CLI needs approval and Codex is indexing search">
 
 ## Install
 
 The same package includes the app, the `poppo` CLI and an optional Codex skill. It runs on Apple silicon and Intel Macs targeting macOS 12 or later. No Rust toolchain is needed.
 
-### Homebrew
+### Install the app and CLI with Homebrew
 
 ```sh
 brew install --cask nwiizo/tap/poppo
-open -a Poppo
-poppo --version
+open /Applications/Poppo.app
 ```
 
-Look for the bird in your menu bar. Poppo starts in Japanese. Click the bird, open the gear menu and choose **English** under **言語**. You can also run `poppo language en`.
+Homebrew links `poppo` to the executable inside the app. If you use a custom Homebrew app directory, open Poppo there. If you already run a manual copy, quit it before opening the new one.
+
+### First launch
+
+**The app and CLI share one executable.** This release is ad hoc signed and has no Apple notarization. macOS may block both even after Homebrew reports a successful install. If the app won't open or the shell reports `killed`, verify the [release and its SHA-256 checksum](https://github.com/nwiizo/poppo/releases/latest) and review [Apple’s guidance](https://support.apple.com/guide/mac-help/mh40616/mac). Only approve Poppo in **System Settings → Privacy & Security** if you trust the download.
+
+Once the bird appears in the menu bar, check the CLI. If you have multiple copies, `command -v poppo` should point to `$(brew --prefix)/bin/poppo` for Homebrew.
+
+```sh
+poppo --version
+poppo status
+```
+
+Poppo defaults to Japanese. Click the bird, open the gear menu and choose **English** under **言語**. You can also run `poppo language en`.
 
 ### Download the app
 
 1. [Download Poppo for macOS](https://github.com/nwiizo/poppo/releases/latest/download/Poppo-macOS-universal.zip) and unzip it.
-2. Move `Poppo.app` to Applications and open it.
+2. Move `Poppo.app` to Applications and follow [First launch](#first-launch).
 3. To use the CLI from your shell, link the bundled executable and make sure `~/.local/bin` is on your PATH. Homebrew handles the link for you.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
 ln -s /Applications/Poppo.app/Contents/MacOS/poppo "$HOME/.local/bin/poppo"
 ```
-
-The app is ad hoc signed and has no Apple notarization. Check the download source and [Apple’s guidance](https://support.apple.com/guide/mac-help/mh40616/mac) if macOS asks you to verify the developer. Each [release](https://github.com/nwiizo/poppo/releases/latest) includes a SHA-256 checksum.
 
 ### Open at login
 
@@ -64,7 +74,7 @@ Focus defaults to 25 minutes followed by a five-minute break. Every fifth comple
 
 ## See what your agents did
 
-![Roadmap with three parallel agent tracks and a gap while the timer was paused](docs/images/history.png)
+![The History roadmap shows three agents working in parallel, with 4 minutes and 50 seconds of overlap.](docs/images/history-en.png)
 
 Poppo checks Rex when Focus or Flow starts, including panes already reporting Working. It listens for changes while the menu bar app is running. The badge shows the current count. A plus sign indicates an incomplete count. The remote count is part of the total.
 
@@ -116,6 +126,19 @@ mkdir -p "$HOME/.codex/skills"
 ln -s /Applications/Poppo.app/Contents/Resources/skills/poppo "$HOME/.codex/skills/poppo"
 ```
 
+## Architecture
+
+```mermaid
+flowchart TB
+    Menu["Menu bar"] --> Engine["Poppo timer"]
+    CLI["poppo CLI"] --> Engine
+    Rex["Rex · local and remote"] -->|Pane activity| Engine
+    Engine <-->|Read and save| State[("state.json<br/>Settings, timer, history")]
+    Engine -->|Diagnostic events| Logs[("poppo.jsonl")]
+```
+
+Only the running menu bar app listens for Rex events continuously. With auto-start on, a supported agent can start an idle timer. The next CLI command reads that same session. See [the shared state and the event sequence](docs/c4doc/README.md) for the source behind both diagrams.
+
 ## Data and privacy
 
 Settings and session history live in `~/Library/Application Support/Poppo/state.json`. Poppo records timing, agent names, pane and session identifiers, titles, and names you supply. Reports can contain sensitive titles. Review them before sharing. Poppo does not store terminal output, prompts or Rex message bodies.
@@ -124,7 +147,7 @@ Settings and session history live in `~/Library/Application Support/Poppo/state.
 
 ## Update or remove
 
-Quit Poppo before replacing it. For Homebrew, run `brew upgrade --cask nwiizo/tap/poppo`. For a manual installation, replace the app with the new download.
+Quit Poppo before replacing it. For Homebrew, run `brew upgrade --cask nwiizo/tap/poppo`. For a manual installation, replace the app with the new download. Reopen the app and check **History** or `poppo report --date YYYY-MM-DD --json` for a day you used it. On the same Mac and user account, the new copy reads the existing history and paused timer automatically if you keep the same data directory.
 
 To uninstall, turn off **Open Poppo at login** and quit Poppo. Run `brew uninstall --cask poppo` or remove the manually installed app. Remove any links you created. Your settings and history stay in the application support directory.
 
