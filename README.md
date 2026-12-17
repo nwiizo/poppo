@@ -137,7 +137,11 @@ flowchart TB
     Engine -->|Diagnostic events| Logs[("poppo.jsonl")]
 ```
 
-Only the running menu bar app listens for Rex events continuously. With auto-start on, a supported agent can start an idle timer. The next CLI command reads that same session. See [the shared state and the event sequence](docs/c4doc/README.md) for the source behind both diagrams.
+Only the running menu bar app listens for Rex events continuously. With auto-start on, a supported agent can start an idle timer. The next CLI command reads that same session.
+
+Use the [architecture guide](docs/c4doc/README.md) to [check what survives an update](docs/c4doc/storage.md) or [find out why Focus started](docs/c4doc/session.md). Both pages link to the implementation. The [source model](docs/c4.json) defines the two reading paths.
+
+To maintain the guide, use a build of [cargo-c4doc](https://github.com/nwiizo/cargo-c4doc) with the `guide` command. Run `cargo c4doc guide --job explain_start` to trace an event or `cargo c4doc guide --source src/store.rs` to find pages that reference the store. Edit `docs/c4.json`, run `cargo c4doc render --strict`, then verify with `cargo c4doc render --strict --check`.
 
 ## Data and privacy
 

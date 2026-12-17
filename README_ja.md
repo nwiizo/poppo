@@ -254,7 +254,11 @@ flowchart TB
     Engine -->|診断イベント| Logs[("poppo.jsonl")]
 ```
 
-メニューバーのアプリが起動している間、Poppo は追跡対象の Rex からイベントを受け取る。自動開始がオンでタイマーが待機中なら、対象のエージェントが起動したときに集中を開始する。CLI からも同じタイマーを操作できる。[構成図と、起動から履歴保存までのシーケンス図（英語）](docs/c4doc/README.md)から対応するソースコードをたどれる。
+メニューバーのアプリが起動している間、Poppo は追跡対象の Rex からイベントを受け取る。自動開始がオンでタイマーが待機中なら、対象のエージェントが起動したときに集中を開始する。CLI からも同じタイマーを操作できる。
+
+[設計ガイド（英語）](docs/c4doc/README.md)では、[アプリ更新後も履歴が残る仕組み](docs/c4doc/storage.md)と[集中が自動で始まった理由の調べ方](docs/c4doc/session.md)を図からソースコードまでたどれる。図と読み順は [docs/c4.json](docs/c4.json) に定義している。
+
+ガイドの更新には、`guide` コマンドを含む [cargo-c4doc](https://github.com/nwiizo/cargo-c4doc) を使う。`cargo c4doc guide --job explain_start` で自動開始の流れを、`cargo c4doc guide --source src/store.rs` で保存処理を参照するページを確認できる。`docs/c4.json` を編集したら、`cargo c4doc render --strict` で再生成し、`cargo c4doc render --strict --check` で検証する。
 
 ## 2026年の集中と設計判断
 

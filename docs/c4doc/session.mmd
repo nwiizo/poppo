@@ -1,20 +1,20 @@
 ---
-title: "Dynamic: Poppo — How does a Rex launch become a history entry?"
+title: "Dynamic: Poppo — Why did Focus start in a Rex pane?"
 ---
 sequenceDiagram
-    accTitle: Dynamic: Poppo — How does a Rex launch become a history entry#63;
+    accTitle: Dynamic: Poppo — Why did Focus start in a Rex pane#63;
     autonumber
     actor n_user as Mac user [Person / Observed]
     participant n_app as Poppo.app [Container / Observed]
     participant n_state as state.json [Container / Observed]
     participant n_rex as Rex [Software system / Observed]
-    Note over n_user,n_rex: Legend: Solid arrows: interactions<br/>Dashed arrows: responses<br/>Observed: cited source, not semantic proof<br/>Inferred: assumption requiring review<br/>Relationship evidence does not prove execution order
-    n_app->>n_rex: Listen for launches and status changes [Relationship evidence: Observed]
-    n_rex-->>n_app: Report a new agent in a tracked pane [Relationship evidence: Observed]
-    n_app->>n_state: Check settings and timer under lock#44; then save Focus and its origin [Relationship evidence: Observed]
-    loop While work is observed during Focus
-    n_rex-->>n_app: Report a pane status change [Relationship evidence: Observed]
-    n_app->>n_state: Update the agent’s working intervals [Relationship evidence: Observed]
+    Note over n_user,n_rex: Legend<br/>Solid arrows: interactions<br/>Relationship evidence: Observed<br/>Observed: cited source, not semantic proof<br/>Relationship evidence does not prove execution order
+    n_app->>n_rex: Subscribe to pane events
+    n_rex->>n_app: Report an agent launch
+    n_app->>n_state: If enabled and idle#44; save Focus and its origin
+    loop During Focus
+    n_rex->>n_app: Report a status change
+    n_app->>n_state: Update working intervals
     end
-    n_user->>n_app: Finish and save the session [Relationship evidence: Observed]
-    n_app->>n_state: Close open intervals and append the session to history [Relationship evidence: Observed]
+    n_user->>n_app: Finish and save the session
+    n_app->>n_state: Close intervals and save history

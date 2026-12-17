@@ -1,7 +1,23 @@
 {
   "schema_version": 1,
   "title": "Poppo architecture",
-  "description": "The menu bar and the CLI share a timer on disk. Follow a Rex launch from the first event to the record you can read after an update.",
+  "description": "Poppo keeps the timer and session history in one file. The menu bar app can start Focus from a Rex event, and the CLI can read the resulting history.",
+  "jobs": [
+    {
+      "id": "keep_history",
+      "when": "You are about to replace Poppo.app and have a paused timer or past sessions to keep.",
+      "goal": "Keep my timer and history across an update",
+      "done_when": "you can match the paused timer in poppo status or a known day's sessions in poppo report after reopening the app.",
+      "views": ["storage"]
+    },
+    {
+      "id": "explain_start",
+      "when": "The timer started while you were working in a Rex pane.",
+      "goal": "Find out what started Focus",
+      "done_when": "you can tell a launch from a new Working interval and identify the check that protects a paused timer.",
+      "views": ["session", "storage"]
+    }
+  ],
   "elements": [
     {
       "id": "poppo",
@@ -40,6 +56,24 @@
       "evidence": {
         "status": "observed",
         "sources": [
+          {
+            "path": "src/main.rs",
+            "start_line": 246,
+            "end_line": 296,
+            "sha256": "2ceea1eb19deb076b6c6c21d401faa1c579879eb5d2f0227fd5a2b6ec8db976e"
+          },
+          {
+            "path": "src/timer.rs",
+            "start_line": 972,
+            "end_line": 1004,
+            "sha256": "694828f552c72dae7220df14a472f3a88b7e923cf155049c3f712209912fc0fc"
+          },
+          {
+            "path": "src/timer/timeline.rs",
+            "start_line": 28,
+            "end_line": 55,
+            "sha256": "47b09821fb3b8c2e483f5bc833664de963a1a2dcf3ab4ad1469d7f22ced90b10"
+          },
           {
             "path": "src/main.rs",
             "start_line": 185,
@@ -269,6 +303,36 @@
       }
     },
     {
+      "id": "pane_events",
+      "from": "rex",
+      "to": "app",
+      "description": "Streams agent launches and status changes",
+      "technology": "JSON on stdout",
+      "evidence": {
+        "status": "observed",
+        "sources": [
+          {
+            "path": "src/rex/stream.rs",
+            "start_line": 108,
+            "end_line": 173,
+            "sha256": "650b4d03b3179780121f89fb96b64b3c536ad18d2e6d09775dfeeb270762287c"
+          },
+          {
+            "path": "src/rex/stream.rs",
+            "start_line": 300,
+            "end_line": 332,
+            "sha256": "650b4d03b3179780121f89fb96b64b3c536ad18d2e6d09775dfeeb270762287c"
+          },
+          {
+            "path": "src/rex/stream.rs",
+            "start_line": 378,
+            "end_line": 400,
+            "sha256": "650b4d03b3179780121f89fb96b64b3c536ad18d2e6d09775dfeeb270762287c"
+          }
+        ]
+      }
+    },
+    {
       "id": "persist",
       "from": "app",
       "to": "state",
@@ -277,6 +341,12 @@
       "evidence": {
         "status": "observed",
         "sources": [
+          {
+            "path": "src/store.rs",
+            "start_line": 120,
+            "end_line": 141,
+            "sha256": "95818fcbc89deff4f5364fe934215528a908cb77c84163035d63ea0f33b28c1e"
+          },
           {
             "path": "src/store.rs",
             "start_line": 157,
@@ -359,7 +429,7 @@
       "kind": "container",
       "scope": "poppo",
       "title": "What do the menu bar and CLI share?",
-      "description": "Both run the same executable. Each reads the same state file, so an app update can preserve a paused timer and its history.",
+      "description": "Both read state.json outside the app bundle. Replacing Poppo.app preserves a paused timer and history when both versions use the same data directory.",
       "elements": [
         "user",
         "app",
@@ -376,7 +446,8 @@
         "login"
       ],
       "notes": [
-        "The poppo CLI link points to the executable inside Poppo.app. Running poppo without arguments asks macOS to open that bundle. A timer command and the menu bar both lock poppo.lock before changing state and replace state.json after writing it. The default directory is ~/Library/Application Support/Poppo. Setting POPPO_HOME selects another directory.",
+        "Before updating, check poppo status and note a day with a saved session. Quit Poppo, replace the app and reopen it. Compare the timer and run poppo report --date YYYY-MM-DD for that day. If history looks empty, check the macOS account and POPPO_HOME before starting another session.",
+        "The CLI link points to the executable inside Poppo.app. A timer command and the menu bar both lock poppo.lock before changing state and replace state.json after writing it. The default directory is ~/Library/Application Support/Poppo. A nonempty POPPO_HOME selects another directory.",
         "Only the running app subscribes to Rex events. A CLI command can request a scan. macOS manages the separate option to open Poppo at login on macOS 13 or later.",
         "The diagnostic log in ~/Library/Logs/Poppo contains timestamps, versions and event names. Rotation keeps one previous log. Session history stays in state.json."
       ]
@@ -385,8 +456,8 @@
       "id": "session",
       "kind": "dynamic",
       "scope": "poppo",
-      "title": "How does a Rex launch become a history entry?",
-      "description": "With auto-start enabled, an agent launch in a tracked session can start Focus when the timer is idle.",
+      "title": "Why did Focus start in a Rex pane?",
+      "description": "With auto-start enabled, a supported agent launch or a new Working interval in a tracked session can start an idle timer. Poppo saves the trigger with the session.",
       "elements": [
         "user",
         "app",
@@ -396,31 +467,29 @@
       "steps": [
         {
           "relationship": "subscribe",
-          "description": "Listen for launches and status changes"
+          "description": "Subscribe to pane events"
         },
         {
-          "relationship": "subscribe",
-          "response": true,
-          "description": "Report a new agent in a tracked pane"
+          "relationship": "pane_events",
+          "description": "Report an agent launch"
         },
         {
           "relationship": "persist",
-          "description": "Check settings and timer under lock, then save Focus and its origin"
+          "description": "If enabled and idle, save Focus and its origin"
         },
         {
           "kind": "loop",
           "branches": [
             {
-              "label": "While work is observed during Focus",
+              "label": "During Focus",
               "steps": [
                 {
-                  "relationship": "subscribe",
-                  "response": true,
-                  "description": "Report a pane status change"
+                  "relationship": "pane_events",
+                  "description": "Report a status change"
                 },
                 {
                   "relationship": "persist",
-                  "description": "Update the agent’s working intervals"
+                  "description": "Update working intervals"
                 }
               ]
             }
@@ -432,11 +501,12 @@
         },
         {
           "relationship": "persist",
-          "description": "Close open intervals and append the session to history"
+          "description": "Close intervals and save history"
         }
       ],
       "notes": [
-        "This example follows a successful launch and an early finish. The same guard leaves a paused or running timer alone. The CLI command poppo stop saves elapsed time without marking the round complete.",
+        "Run poppo report --date YYYY-MM-DD for the local day the session ended. Look for Rex launch when an agent process started, or Working detected when an agent entered Working in an existing pane. Repeated progress for that turn does not start another timer. If the entry has no saved origin, the report cannot tell you what started it.",
+        "This sequence follows a successful launch and an early finish. Rex streams events after Poppo subscribes. Under the file lock, start_for_agent checks the tracked session, auto-start setting and existing timer. A running or paused timer stays in place. An event timestamp at or before the end of the last session is ignored. The command poppo stop saves elapsed time without marking the round complete.",
         "The app also scans panes periodically. A late scan can add a previously unseen agent without replacing newer status information."
       ]
     }

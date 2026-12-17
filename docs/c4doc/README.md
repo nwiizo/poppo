@@ -1,6 +1,24 @@
 # Poppo architecture
 
-The menu bar and the CLI share a timer on disk. Follow a Rex launch from the first event to the record you can read after an update.
+Poppo keeps the timer and session history in one file. The menu bar app can start Focus from a Rex event, and the CLI can read the resulting history.
+
+## Start with your task
+
+### Keep my timer and history across an update
+
+You are about to replace Poppo.app and have a paused timer or past sessions to keep.
+
+[What do the menu bar and CLI share?](storage.md)
+
+**Done when** you can match the paused timer in poppo status or a known day's sessions in poppo report after reopening the app.
+
+### Find out what started Focus
+
+The timer started while you were working in a Rex pane.
+
+[Why did Focus start in a Rex pane?](session.md) → [What do the menu bar and CLI share?](storage.md)
+
+**Done when** you can tell a launch from a new Working interval and identify the check that protects a paused timer.
 
 ## Explore the architecture
 
@@ -8,11 +26,11 @@ Follow the views in order, or jump to the question you have.
 
 1. [What do the menu bar and CLI share?](storage.md) · Container
 
-   Both run the same executable. Each reads the same state file, so an app update can preserve a paused timer and its history.
+   Both read state.json outside the app bundle. Replacing Poppo.app preserves a paused timer and history when both versions use the same data directory.
 
-2. [How does a Rex launch become a history entry?](session.md) · Dynamic
+2. [Why did Focus start in a Rex pane?](session.md) · Dynamic
 
-   With auto-start enabled, an agent launch in a tracked session can start Focus when the timer is idle.
+   With auto-start enabled, a supported agent launch or a new Working interval in a tracked session can start an idle timer. Poppo saves the trigger with the session.
 
 
 ## Evidence and unresolved questions
