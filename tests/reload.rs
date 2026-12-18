@@ -180,9 +180,20 @@ fn main() -> anyhow::Result<()> {
                             window.receive({...state,timer:{...timer,active:3,agents:{...agents,working:trio,
                                 panes,parallel:{...parallel,runs:trio}}}});
                             const main=document.querySelector('main');
-                            send('layoutCheck',{name:'rex',overflow:main.scrollHeight-main.clientHeight,
-                                fits:main.scrollWidth<=main.clientWidth&&document.querySelectorAll('#liveRex .identity').length===3});
-                            window.receive({...state,timer});
+                            function checkRex(session) {
+                                const rows=[...document.querySelectorAll('#liveRex .identity')];
+                                send('layoutCheck',{name:'rex',overflow:main.scrollHeight-main.clientHeight,
+                                    language:state.language,rows:rows.map(r=>r.offsetHeight),
+                                    fits:main.scrollWidth<=main.clientWidth&&rows.length===3&&rows.every((r,i)=>
+                                        r.title.includes(session)&&r.innerText.includes(trio[i].title)&&
+                                        r.innerText.includes(trio[i].app)&&r.scrollHeight<=r.clientHeight)});
+                            }
+                            checkRex('Test');
+                            // Long session metadata stays on one line, with the full name in the tooltip.
+                            window.receive({...state,language:'en',timer:{...state.timer,agents:{
+                                ...state.timer.agents,sessions:{s:'engineering-local'}}}});
+                            checkRex('engineering-local');
+                            window.receive({...state,language:'ja',timer});
                             const live=document.getElementById('rex').innerText;
                             document.querySelector('#liveRex .jump')?.click();
                             window.receive({focusError:'closed'});
@@ -471,7 +482,7 @@ fn main() -> anyhow::Result<()> {
     );
     assert_eq!(updates, [json!(true), json!(false)]);
     assert_eq!(appearances, [json!("light"), json!("dark"), json!("auto")]);
-    assert_eq!(layouts.len(), 13);
+    assert_eq!(layouts.len(), 14);
     for layout in &layouts {
         assert_eq!(layout["fits"], true, "{layout}");
         assert_eq!(layout["overflow"], 0, "{layout}");
