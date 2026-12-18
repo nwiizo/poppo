@@ -22,7 +22,6 @@ nav{margin:0 14px;height:34px;flex:none}
 nav button,.modes button{flex:1;color:var(--muted);padding:0 2px;display:flex;justify-content:center;align-items:center;gap:5px;height:100%}
 button[aria-pressed=true]{background:var(--card);box-shadow:var(--lift);color:var(--text);font-weight:600}
 main{min-height:0;flex:1;overflow:auto;padding:5px 14px}
-section{min-height:100%}
 h2{font-size:17px;margin:8px 0 12px}
 h3{font-size:12px;color:var(--muted);margin:16px 0 8px}
 p{line-height:1.65;color:var(--muted);margin:10px 0}
@@ -31,7 +30,7 @@ p{line-height:1.65;color:var(--muted);margin:10px 0}
 .line button{padding:6px;text-align:left}
 .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-#timer{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:4px;--ring:#f05b45;--glint:#ffae56}
+#timer{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:4px;--ring:#f05b45;--glint:#ffae56}
 #timer[data-mode=Break]{--ring:#159781;--glint:#6ddac2}
 #timer[data-mode=Review]{--ring:#3676dc;--glint:#66c6fb}
 #timer[data-mode=Flow]{--ring:#8661df;--glint:#ce91ff}
@@ -84,7 +83,7 @@ footer button{font-size:12px;padding:5px 6px}
 #filters button{flex:1 0 auto;padding:5px 3px;font-size:12px;font-variant-numeric:tabular-nums}
 #filters .needsAction{color:var(--accent);font-weight:600}
 #rex .line{padding:7px 3px}
-#liveRex:not(:empty),#rexList:not(:empty){background:var(--card);border-radius:17px;box-shadow:var(--lift);padding:0 9px;margin:7px 0}
+#liveRex:not(:empty),#rexList:not(:empty){background:var(--card);border-radius:17px;box-shadow:var(--lift);padding:0 9px;margin-top:7px}
 #rex .line:last-child{border-bottom:0}
 #rex .jump{border-radius:10px}
 #session{font-size:12px;flex:1;padding:6px}
@@ -131,7 +130,7 @@ article b{display:block;overflow-wrap:anywhere;margin:5px 0}
 .work{display:grid;grid-template-columns:81px 1fr;gap:3px;margin:7px 0;overflow-wrap:anywhere;line-height:1.5}
 .work small{display:block}
 .paneTitle{display:block;font-weight:600}
-#liveRex .line{align-items:flex-start;padding:3px 0}
+#liveRex .line{align-items:flex-start;padding:5px 0}
 #liveRex .identity{appearance:none;flex:1;min-width:0;padding:3px 15px 3px 5px;line-height:16px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #liveRex .paneTitle{white-space:normal}
