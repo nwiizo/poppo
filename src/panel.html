@@ -2,32 +2,26 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' poppo: 'unsafe-inline'; script-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Poppo</title>
+<link rel="stylesheet" href="surface.css">
 <style>
-:root{color-scheme:light dark;--bg:#fffdf9;--text:#252932;--muted:#656972;--line:#eae6df;--soft:#f3f1ed;--accent:#d64638;--tint:#ffece6;--card:white}
-@media(prefers-color-scheme:dark){:root{--bg:#23252a;--card:#393c42;--text:#fffafa;--soft:#303238;--line:#414348;--muted:#babec6;--accent:#ff8374;--tint:#4b302e}}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-body{margin:0;height:100vh;background:var(--bg);color:var(--text);font:13px -apple-system,BlinkMacSystemFont,sans-serif;-webkit-user-select:none;display:flex;flex-direction:column;overflow:hidden}
+body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+body::after{content:"";position:fixed;inset:0;border-radius:24px;pointer-events:none;box-shadow:inset 0 0 0 1px var(--edge)}
 header,footer,.row,.line,nav,.modes{display:flex;align-items:center;gap:8px}
-header{padding:6px 14px 3px;gap:7px}
-header strong{font-size:19px;letter-spacing:-.7px}
-header span{font-size:12px;color:var(--muted);margin-left:auto}
-button,select,input{font:inherit;color:inherit;border:none;border-radius:9px;min-width:0}
-button,select{cursor:pointer}
-button{background:transparent;padding:7px 10px;font-weight:500}
-button:hover{background:var(--soft)}
-button:active{opacity:.74}
-button:disabled{opacity:.5;cursor:default}
-input,select{padding:10px;background:var(--card);border:1px solid var(--line);width:100%}
-:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-nav,.modes{gap:2px;background:var(--soft);padding:3px;border-radius:10px}
-nav{margin:0 14px 3px}
-nav button,.modes button{flex:1;padding:6px 3px;border-radius:7px;color:var(--muted)}
-button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0002;color:var(--text);font-weight:600}
-main{min-height:0;flex:1;overflow:auto;padding:4px 15px}
+header{padding:7px 14px 5px 16px;gap:6px}
+header strong{font:750 18px ui-rounded,-apple-system,sans-serif;letter-spacing:-.55px}
+header span{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);margin-left:auto}
+#config{display:grid;place-items:center;padding:0;width:27px;height:27px;color:var(--muted)}
+#config:hover{color:var(--text);background:var(--card)}
+.icon{display:block;flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.75}
+#config .icon{width:17px;height:17px}
+nav,#filters{gap:2px;background:var(--soft);padding:3px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line)}
+nav{margin:0 14px;height:34px;flex:none}
+nav button,.modes button{flex:1;color:var(--muted);padding:0 2px;display:flex;justify-content:center;align-items:center;gap:5px;height:100%}
+button[aria-pressed=true]{background:var(--card);box-shadow:var(--lift);color:var(--text);font-weight:600}
+main{min-height:0;flex:1;overflow:auto;padding:5px 14px}
 section{min-height:100%}
 h2{font-size:17px;margin:8px 0 12px}
 h3{font-size:12px;color:var(--muted);margin:16px 0 8px}
@@ -37,62 +31,75 @@ p{line-height:1.65;color:var(--muted);margin:10px 0}
 .line button{padding:6px;text-align:left}
 .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-#timer{display:flex;flex-direction:column;align-items:center;gap:5px}
-#timer[data-mode=Break]{--ring:#26947b}
-#timer[data-mode=Review]{--ring:#5577cf}
-#timer[data-mode=Flow]{--ring:#9c6acc}
-.modes{width:100%}
-.dial{width:126px;height:126px;position:relative;display:grid;align-content:center;justify-items:center;gap:3px}
-.dial svg{position:absolute;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}
-circle{fill:none;stroke-width:6;stroke:var(--soft)}
-#arc{stroke:var(--ring,var(--accent));stroke-linecap:round;stroke-dasharray:100}
-#clock{font-size:32px;font-weight:540;letter-spacing:-1px;font-variant-numeric:tabular-nums}
-#phase{font-size:12px;font-weight:600;color:var(--ring,var(--accent))}
-#duration{display:flex;align-items:center;font-size:12px;color:var(--muted)}
-#controls{width:100%;display:grid;grid-template-columns:1fr 82px 1fr;gap:6px}
-#controls button{border-radius:12px;padding:6px 5px;font-size:13px;white-space:nowrap}
-#controls #start{width:126px;grid-column:1/-1;justify-self:center}
-#controls #start,#controls #pauseResume{background:#c83d30;color:white;font-weight:600}
+#timer{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:4px;--ring:#f05b45;--glint:#ffae56}
+#timer[data-mode=Break]{--ring:#159781;--glint:#6ddac2}
+#timer[data-mode=Review]{--ring:#3676dc;--glint:#66c6fb}
+#timer[data-mode=Flow]{--ring:#8661df;--glint:#ce91ff}
+.modes{width:100%;height:27px;gap:4px;font-size:12px}
+.modes button[aria-pressed=true]{box-shadow:none;background:var(--soft)}
+.modes button[aria-pressed=true]::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ring)}
+.modes button:disabled{opacity:.7}
+.dial{width:148px;height:148px;position:relative;display:grid;align-content:center;justify-items:center;gap:2px;
+  background:var(--card);box-shadow:var(--lift),0 6px 18px #233b5710;border-radius:50%}
+.dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}
+.dial circle{fill:none;stroke-width:7;stroke:var(--line)}
+.dial .ticks{stroke-width:5;stroke:var(--muted);opacity:.48;stroke-dasharray:.13 .87}
+#arc{stroke:url(#progress);stroke-linecap:round;stroke-dasharray:100}
+#clock{font:650 38px/1.1 ui-rounded,-apple-system,sans-serif;letter-spacing:-1.4px;font-variant-numeric:tabular-nums}
+#clock.long{font-size:31px}
+#phase{font-size:12px;font-weight:600;color:var(--muted)}
+#duration,#hint{display:flex;align-items:center;font-size:12px;height:23px;color:var(--muted)}
+#controls{width:100%;display:grid;grid-template-columns:1fr 90px 1fr;gap:5px}
+#controls button{height:33px;padding:0 4px;font-size:13px;white-space:nowrap}
+#controls #start{width:140px;grid-column:1/-1;justify-self:center}
+#controls #start,#controls #pauseResume,#nextFocus{background:var(--solid);color:var(--on-solid);font-weight:600;box-shadow:0 2px 5px #0b1a2d25}
 #start::before,#pauseResume::before{content:'';display:inline-block;margin-right:6px;border:5px solid transparent;border-left:8px solid currentColor;border-right:0}
 #pauseResume.pause::before{width:3px;height:10px;border:solid currentColor;border-width:0 3px}
-#controls button:hover{filter:brightness(.94)}
-#volume{padding:0;width:85px;accent-color:var(--accent)}
-#summary{display:flex;align-items:center;gap:6px;height:19px}
+#controls button:hover{filter:brightness(.92)}
+#volume{width:78px}
+#summary{display:flex;align-items:center;gap:5px;height:19px}
 #resumeChanges{padding:2px 8px;font-size:12px;line-height:15px;background:var(--tint);color:var(--accent);font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #changeList .line{grid-template-columns:66px minmax(0,1fr) 10px}
 #changeList h3{margin:7px 0 2px}
-.dot{width:8px;height:8px;background:var(--line);border-radius:50%}
-.filled{background:var(--accent)}
+.dot{width:6px;height:6px;background:var(--line);border-radius:50%}
+.filled{background:var(--ring)}
 #notice{position:absolute;bottom:42px;left:12px;right:12px;padding:10px;background:var(--text);color:var(--bg);border-radius:10px;text-align:center;overflow-wrap:anywhere;max-height:90px;overflow:auto}
-footer{border-top:1px solid var(--line);padding:4px 14px;justify-content:space-between;color:var(--muted);font-size:12px}
+footer{height:36px;flex:none;border-top:1px solid var(--line);padding:2px 13px 3px 16px;justify-content:space-between;color:var(--muted);font-size:12px}
+footer button{font-size:12px;padding:5px 6px}
+#level{font-variant-numeric:tabular-nums}
 .reports .line{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:4px;width:100%;min-height:44px;text-align:left}
 .reports .caption{display:block;font-weight:600}
 .reports .updated{font-size:11px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
 .reports .jump .updated::before{content:'↗';display:block;font-size:13px}
 .reports b{color:var(--accent);font-size:12px}
 .reports small{display:block;margin-top:2px}
-.reports .done{color:#26947b}
+.reports .done{color:var(--success)}
 .reports .working,.reports .unreported,.reports .unavailable{color:var(--muted)}
 #rex h2{font-size:16px;margin:3px 0}
 #rexInfo{margin:5px 0;font-size:12px}
 #rexInfo:empty{display:none}
 #previousWork{display:block;text-align:left;background:var(--soft);width:100%;margin-top:6px}
 #previousWork:hover{background:var(--tint)}
-#filters{display:flex;gap:2px;margin:4px 0;background:var(--soft);border-radius:9px;padding:3px}
+#filters{display:flex;margin:4px 0}
 #filters button{flex:1 0 auto;padding:5px 3px;font-size:12px;font-variant-numeric:tabular-nums}
 #filters .needsAction{color:var(--accent);font-weight:600}
-#rex .line{padding:6px 0}
+#rex .line{padding:7px 3px}
+#liveRex:not(:empty),#rexList:not(:empty){background:var(--card);border-radius:17px;box-shadow:var(--lift);padding:0 9px;margin:7px 0}
+#rex .line:last-child{border-bottom:0}
+#rex .jump{border-radius:10px}
 #session{font-size:12px;flex:1;padding:6px}
 #nextFocus,#startReview{padding:6px 9px;font-size:12px;font-weight:600}
-#nextFocus{background:#c83d30;color:white}
 #startReview,#checkInbox{background:var(--soft)}
 #startReview:hover,#checkInbox:hover{background:var(--tint)}
 #reload{flex:none}
-#totals{background:var(--soft);padding:7px;border-radius:12px;display:flex;justify-content:space-around}
-#totals b{display:block;font-size:18px;margin-top:4px;text-align:center}
-#task,#activity{width:100%;text-align:center;background:var(--soft);border-radius:9px;padding:6px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#totals{background:var(--card);box-shadow:var(--lift);padding:10px 0;border-radius:17px;display:flex;text-align:center;color:var(--muted);font-size:12px}
+#totals div{flex:1}
+#totals div+div{border-left:1px solid var(--line)}
+#totals b{display:block;font:650 19px ui-rounded,-apple-system,sans-serif;margin-top:3px;color:var(--text)}
+#task,#activity{width:100%;text-align:center;background:var(--card);border-radius:16px;padding:5px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#task{font-size:12px;color:var(--muted)}
 #activity{display:flex;align-items:center;font-size:12px;padding:0 5px;font-variant-numeric:tabular-nums}
-#activity button{padding:6px 5px}
+#activity button{padding:5px;height:27px}
 #activityHistory{flex:none;display:flex;gap:5px}
 #activityHistory:hover,.jump:hover{background:var(--tint)}
 .jump{text-align:left;padding:2px 0;position:relative}
@@ -100,8 +107,8 @@ footer{border-top:1px solid var(--line);padding:4px 14px;justify-content:space-b
 .jump.identity,.jump.mapName{width:100%;padding-right:14px;overflow-wrap:anywhere}
 .jump.identity::after,.jump.mapName::after{content:'↗';position:absolute;right:1px;top:2px;color:var(--muted)}
 #activity strong,.runtime{color:var(--accent);font-weight:600}
-#activity .grow{border-left:1px solid var(--line);text-align:left}
-#activityAgent{display:flex;align-items:center;gap:4px}
+#activity .grow{text-align:left}
+#activityAgent{display:flex;align-items:center;gap:4px;box-shadow:-1px 0 var(--line);border-radius:0 16px 16px 0}
 #activityAgent.jump::after{content:'↗'}
 .reportHeading{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:7px 0}
 .reportHeading h2{margin:0;font-size:15px}
@@ -116,7 +123,7 @@ footer{border-top:1px solid var(--line);padding:4px 14px;justify-content:space-b
 .parallel button,.refreshRound{margin-left:auto;font-size:12px;padding:4px 6px;background:var(--card)}
 article.viewing .work{display:none}
 .roundReport .checked{display:flex;align-items:center;margin:2px 0}
-#minutes{background:var(--soft);padding:4px 10px;color:var(--text);border:none}
+#minutes{background:var(--soft);padding:2px 8px;color:var(--text);border:none;height:23px}
 #more{background:var(--tint);color:var(--accent);padding:10px 16px;width:100%}
 article{position:relative;margin:0 0 0 6px;border-left:2px solid var(--line);padding:0 0 18px 15px;scroll-margin-top:8px}
 article::before{content:"";position:absolute;width:9px;height:9px;border-radius:50%;left:-5.5px;top:4px;background:var(--mark,var(--accent))}
@@ -124,10 +131,11 @@ article b{display:block;overflow-wrap:anywhere;margin:5px 0}
 .work{display:grid;grid-template-columns:81px 1fr;gap:3px;margin:7px 0;overflow-wrap:anywhere;line-height:1.5}
 .work small{display:block}
 .paneTitle{display:block;font-weight:600}
-#liveRex .line{align-items:flex-start}
-#liveRex .identity{flex:1;min-width:0;overflow-wrap:anywhere}
-#liveRex small{display:block}
-#liveRex time{font-variant-numeric:tabular-nums;font-weight:600}
+#liveRex .line{align-items:flex-start;padding:5px 0}
+#liveRex .identity{flex:1;min-width:0;padding:3px 15px 3px 5px;line-height:16px}
+#liveRex .paneTitle:has(+.paneTitle){font-size:12px;color:var(--muted)}
+#liveRex small::before{content:" · "}
+#liveRex time{padding:3px 4px 0 0;font-variant-numeric:tabular-nums;font-weight:600;color:var(--success)}
 .mapHeading{display:flex;align-items:center;justify-content:space-between;margin:7px 0 3px}
 .mapHeading button{padding:4px 6px;color:var(--muted);font-size:12px}
 #overview .mapHeading{gap:5px;margin:12px 0 7px;font-size:14px;color:var(--text)}
@@ -136,7 +144,7 @@ article b{display:block;overflow-wrap:anywhere;margin:5px 0}
 #range,#mapSession{background:var(--soft);font-weight:500;font-size:12px;color:var(--text);padding:5px 8px}
 #mapSession{max-width:185px;width:auto;min-width:0}
 #range[aria-pressed=true]{background:var(--tint);color:var(--accent)}
-#roadmap{border-radius:12px;border:1px solid var(--line);background:var(--card)}
+#roadmap{border-radius:17px;box-shadow:var(--lift);background:var(--card)}
 .mapRow{display:grid;grid-template-columns:minmax(140px,32%) minmax(0,1fr) 53px;column-gap:10px;align-items:center;padding:0 9px;min-height:29px}
 .mapRow+.mapRow{border-top:1px solid var(--line)}
 .mapName{font-size:12px;font-weight:600;min-width:0;display:block;text-align:left}
@@ -144,17 +152,16 @@ article b{display:block;overflow-wrap:anywhere;margin:5px 0}
 .mapName small{display:block;font-weight:400;font-size:11px;margin-top:1px}
 .mapRow .mapName.jump{padding:5px 13px 5px 0}
 .mapRow .mapName.jump::after{top:5px}
-.mapAxis{background:var(--soft);border-radius:11px 11px 0 0;position:sticky;top:-4px;z-index:1}
+.mapAxis{background:var(--bg);-webkit-backdrop-filter:blur(16px);border-radius:17px 17px 0 0;position:sticky;top:-5px;z-index:1}
 .mapAxis small,.axis,.mapDuration{font-variant-numeric:tabular-nums;font-size:11px}
 .axis{display:flex;justify-content:space-between;color:var(--muted)}
 .mapDuration,.mapAxis small:last-child{text-align:right;white-space:nowrap}
 .mapDuration{font-size:12px;font-weight:550}
-.mapDuration small{font-size:10px;display:block;color:#18816a}
-@media(prefers-color-scheme:dark){.mapDuration small{color:#65d5ad}}
+.mapDuration small{font-size:10px;display:block;color:var(--success)}
 .track{position:relative;align-self:stretch;background:linear-gradient(to right,var(--line) 1px,transparent 1px) 0 0/25% 100%;border-right:1px solid var(--line)}
 .agentTrack{min-height:46px}
 .track button{position:absolute;top:50%;transform:translateY(-50%);padding:0;height:26px}
-.track button::before{content:'';display:block;height:13px;background:var(--mark);border-radius:4px;box-shadow:inset -1px 0 var(--card)}
+.track button::before{content:'';display:block;height:13px;background:var(--mark);border-radius:999px;box-shadow:inset -1px 0 var(--card)}
 .timerTrack button::before{height:8px}
 .track button.live::before{height:15px;box-shadow:inset -3px 0 var(--text)}
 .track button.point::before{height:7px;border-radius:50%;box-shadow:none}
@@ -175,7 +182,6 @@ article b{display:block;overflow-wrap:anywhere;margin:5px 0}
   .timerTrack{padding-top:5px}
 }
 .work:focus,article:focus{background:var(--tint);outline:none;border-radius:6px}
-#config{padding:6px;font-size:18px;line-height:1}
 #controls #finish{font-size:12px;background:var(--soft);color:var(--muted)}
 #complete{background:var(--tint);font-weight:600;color:var(--accent);font-size:12px}
 </style>
@@ -183,14 +189,26 @@ article b{display:block;overflow-wrap:anywhere;margin:5px 0}
 <body>
 <header>
 <svg aria-hidden="true" width="29" height="25" viewBox="0 0 40 34"><path fill="#e65342" d="M1 13l11 4C18 17 15 3 26 3a9 9 0 0 1 9 9c0 14-14 23-25 14L2 28l4-7Z"/><path fill="#ffb33e" d="M34 10l6 3-6 2Z"/><circle cx="28" cy="10" r="2" style="fill:white;stroke:none"/><path d="M11 18q6 10 16-2-7 4-16 2" fill="white"/></svg>
-<strong>Poppo</strong><span id="todayCount"></span><button id="config" aria-label="設定" title="設定">⚙</button>
+<strong>Poppo</strong><span id="todayCount"></span>
+<button id="config" aria-label="設定" title="設定">
+  <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h4m4 0h8M4 17h8m4 0h4"/><circle cx="10" cy="7" r="2.6"/><circle cx="14" cy="17" r="2.6"/></svg>
+</button>
 </header>
-<nav aria-label="表示"><button data-page="timer" aria-pressed="true" data-en="Timer">タイマー</button><button data-page="rex">Rex</button><button data-page="today" data-en="History">記録</button></nav>
+<nav aria-label="表示">
+  <button data-page="timer" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8.25"/><path d="M9 2h6m-3 0v3m6.5 2.5L21 5M12 14l3-4"/></svg><span data-en="Timer">タイマー</span></button>
+  <button data-page="rex"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>Rex</button>
+  <button data-page="today"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h5m4-4v6l4 2"/></svg><span data-en="History">記録</span></button>
+</nav>
 <main>
 <section id="timer">
 <div class="modes" aria-label="計測モード"><button data-mode="Focus" data-en="Focus">集中</button><button data-mode="Flow">Flow</button><button data-mode="Review" data-en="Review">レビュー</button><button data-mode="Break" data-en="Break">休憩</button></div>
 <div class="dial">
-<svg viewBox="0 0 210 210"><circle cx="105" cy="105" r="99"/><circle id="arc" cx="105" cy="105" r="99" pathLength="100"/></svg>
+<svg viewBox="0 0 210 210" aria-hidden="true">
+  <defs><linearGradient id="progress" x2="1" y2="1"><stop stop-color="var(--ring)"/><stop offset="1" stop-color="var(--glint)"/></linearGradient></defs>
+  <circle cx="105" cy="105" r="97"/>
+  <circle id="arc" cx="105" cy="105" r="97" pathLength="100"/>
+  <circle class="ticks" cx="105" cy="105" r="85" pathLength="60"/>
+</svg>
 <span id="phase"></span><div id="clock" role="timer">25:00</div>
 <div id="duration"><select id="minutes" aria-label="分数"></select></div>
 <small id="hint"></small>
@@ -291,6 +309,7 @@ function switchPage(name) {
   document.querySelectorAll('section').forEach(el=>el.hidden=el.id!==name);
   document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.page===page));
   if(page==='rex') loadRex();
+  if(page==='today'&&state)updateHistory();
   document.querySelector('main').scrollTop=0;
 }
 function selectMode(next) {
@@ -460,7 +479,8 @@ function draw() {
   $('phase').textContent=t?.long?tr('長い休憩','Long break'):modes[current];
   $('phase').title=originText(t);
   $('clock').textContent=t?.clock||String(lengths[current]||0).padStart(2,'0')+':00';
-  $('arc').style.strokeDashoffset=t?.limit?String(100*t.elapsed/t.limit):'0';
+  $('clock').classList.toggle('long',$('clock').textContent.length>5);
+  $('arc').style.strokeDashoffset=t?.limit?String(Math.min(100,100*t.elapsed/t.limit)):'0';
   $('task').textContent=t?.task||(rest?tr('ひと休み','Take a break'):current==='Review'?tr('成果物の確認','Review results'):state.selected||(state.scope==='off'?tr('開始時刻を自動で記録','Named by start time'):tr('Rex の作業名を自動で記録','Named automatically from Rex')));
   if(!t&&current==='Focus'&&state.config.auto_start&&state.scope!=='off'&&!state.selected)
     $('task').textContent=tr('Rex のエージェント起動・稼働で自動開始','Auto-start on Rex agent launch or activity');
@@ -508,7 +528,10 @@ function draw() {
   $('quiet').hidden=!quiet()||!$('liveRex').hidden;
   $('reload').disabled=quiet()||busy;
 }
-const clockTime=ms=>new Date(ms).toLocaleTimeString(tr('ja-JP','en-GB'),{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+const clockFormat={hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false};
+const clocks={ja:new Intl.DateTimeFormat('ja-JP',clockFormat),en:new Intl.DateTimeFormat('en-GB',clockFormat)};
+const dates={ja:new Intl.DateTimeFormat('ja-JP'),en:new Intl.DateTimeFormat('en-GB')};
+const clockTime=ms=>clocks[state.language].format(ms);
 const modeColor=m=>({Flow:'#9c6acc',Review:'#5577cf',Break:'#26947b'})[m]||'var(--accent)';
 const entryStart=e=>e.started_ms||e.ended_ms-e.elapsed_ms;
 function showDetail(target) {
@@ -529,8 +552,9 @@ function showDay(day){
   selectedDay=day;
   selectedStart=undefined;
   fullDay=false;
-  $('older').replaceChildren();
-  drawLists();
+  clearEarlier();
+  renderKey=undefined;
+  if(page==='today')updateHistory();
   document.querySelector('main').scrollTop=0;
 }
 function showToday(){
@@ -735,11 +759,17 @@ function addTimelineNotes(card,e){
     note([tr('未観測','Not observed'),g.host||tr('このMac','This Mac'),range(g.started_ms,g.ended_ms)].join(' · '));
   }
 }
+function workRuns(a){
+  const runs=[...a.parallel?.runs||[]].sort((a,b)=>(a.ended_ms!=null)-(b.ended_ms!=null));
+  const measured=new Set(runs.map(recordKey));
+  for(const w of a.working)if(!measured.has(recordKey(w)))runs.push(w);
+  return runs;
+}
 function timelineEntry(e,past=false,plot) {
   const card=node('article','');
   const start=entryStart(e);
   card.dataset.start=start;
-  const day=past?new Date(start).toLocaleDateString(tr('ja-JP','en-GB'))+'　':'';
+  const day=past?dates[state.language].format(start)+'　':'';
   const end=e.ended_ms?clockTime(e.ended_ms):e.paused?tr('一時停止中','Paused'):tr('計測中','Running');
   card.style.setProperty('--mark',modeColor(e.mode));
   plot?.(e,card);
@@ -777,10 +807,7 @@ function timelineEntry(e,past=false,plot) {
         paintRound(card);
       }
     }
-    const runs=[...p?.runs||[]].sort((a,b)=>(a.ended_ms!=null)-(b.ended_ms!=null));
-    const measured=new Set(runs.map(recordKey));
-    for(const w of a.working)if(!measured.has(recordKey(w)))runs.push(w);
-    for(const w of runs) {
+    for(const w of workRuns(a)) {
       const row=node('div','','work');
       const text=identity(a,w);
       plot?.(e,row,w);
@@ -807,7 +834,20 @@ function timelineEntry(e,past=false,plot) {
   }
   return card;
 }
-function drawLists() {
+let lastDayKey;
+function updateHistory(){
+  const tick=state.timer&&!state.timer.paused?Math.floor(state.now/5000):0;
+  const dayKey=JSON.stringify(selectedDay?[state.language,state.scope,selectedDay.reportDate]:
+    [state.language,state.scope,state.date,state.today,state.more,state.timer?.started_ms]);
+  const key=selectedDay?'past':JSON.stringify([tick,state.timer?.mode,state.timer?.task,
+    state.timer?.paused,state.timer?.agents,state.timer?.timeline]);
+  const sameDay=dayKey===lastDayKey&&renderKey!==undefined;
+  if(sameDay&&key===renderKey)return;
+  drawLists(sameDay&&!selectedDay&&!!state.timer);
+  renderKey=key;
+  lastDayKey=dayKey;
+}
+function drawLists(reuse=false) {
   const day=selectedDay?.day||state.today;
   $('reportDate').value=requestedDate||selectedDay?.reportDate||state.date||'';
   $('showToday').hidden=!selectedDay;
@@ -818,10 +858,25 @@ function drawLists() {
     el.append(node('b',Math.floor(day[key]/60000)+tr(' 分',' min')));
     $('totals').append(el);
   }
-  const expanded=new Set([...$('history').querySelectorAll('details[open]')].map(d=>d.closest('article').dataset.start));
-  $('history').replaceChildren();
   const entries=!selectedDay&&state.timer?[state.timer,...day.entries]:day.entries;
   const plot=roadmap(entries);
+  if(reuse){
+    // Keep completed cards, including expanded details and keyboard focus.
+    // Reconnect the roadmap bars to the same rows when its scale changes.
+    const live=$('history').firstElementChild;
+    const current=timelineEntry(state.timer,false,plot);
+    if(live.querySelector('details[open]'))current.querySelectorAll('details').forEach(d=>d.open=true);
+    live.replaceWith(current);
+    for(let i=1;i<entries.length;i++){
+      const e=entries[i],card=$('history').children[i];
+      plot(e,card);
+      const rows=card.querySelectorAll(':scope > .work');
+      if(rows.length)workRuns(e.agents).forEach((w,index)=>plot(e,rows[index],w));
+    }
+    return;
+  }
+  const expanded=new Set([...$('history').querySelectorAll('details[open]')].map(d=>d.closest('article').dataset.start));
+  $('history').replaceChildren();
   if(!entries.length) $('history').append(node('p',selectedDay?tr('この日の記録はありません。','No sessions on this day.'):tr('計測を始めると、ここに作業が並びます。','Start a timer to see your activity here.')));
   for(const e of entries) $('history').append(timelineEntry(e,false,plot));
   for(const d of $('history').querySelectorAll('details')){
@@ -832,8 +887,18 @@ function drawLists() {
     before=day.entries.at(-1)?.ended_ms||Date.now()+1;
   }
 }
-let before;
-$('more').onclick=()=>send('earlier',{before});
+let before, pendingPage, pageNumber=0;
+function clearEarlier(){
+  pendingPage=undefined;
+  $('more').disabled=false;
+  $('older').replaceChildren();
+}
+$('more').onclick=()=>{
+  if(pendingPage!==undefined||selectedDay)return;
+  $('more').disabled=true;
+  pendingPage=++pageNumber;
+  send('earlier',{before,request:pendingPage});
+};
 let inboxFilter='all',latestInbox;
 function resetInbox() {
   latestInbox=undefined;
@@ -1023,6 +1088,11 @@ window.receive=data=>{
     else message(tr(data.focusError,data.focusErrorEn||'Could not open the pane. Check Rex and try again.'));
     return;
   }
+  if(data.request!==undefined){
+    if(data.request!==pendingPage)return;
+    pendingPage=undefined;
+    $('more').disabled=false;
+  }
   if(data.error){message(tr(data.error,'Could not apply this action. Check the timer and try again.'));return}
   if(data.earlier){
     if(selectedDay)return;
@@ -1042,7 +1112,7 @@ window.receive=data=>{
   if(started||!data.timer||data.timer.mode!==state?.timer?.mode)checkingInbox=false;
   if(state&&data.scope!==state.scope){
     closeRound();
-    $('older').replaceChildren();
+    clearEarlier();
     $('session').replaceChildren();
     resetInbox();
     if(page==='rex')switchPage('timer');
@@ -1062,21 +1132,18 @@ window.receive=data=>{
   cycle=data.config.long_break_every;
   if(languageChanged) {
     localize();
-    $('older').replaceChildren();
+    clearEarlier();
     if(page==='rex')loadRex();
   }
   if(breaksChanged) lengths.Break=data.config.short_break_minutes;
   if(changed&&!data.timer) {
     lengths.Break=data.config.short_break_minutes;
     selectMode('Focus');
-    $('older').replaceChildren();
+    clearEarlier();
   } else if((selectionChanged||languageChanged||breaksChanged)&&!data.timer) selectMode(mode);
   previousEnd=ended;
   draw();
-  const tick=state.timer&&!state.timer.paused&&page==='today'?Math.floor(state.now/5000):0;
-  const key=JSON.stringify(selectedDay?[state.language,state.scope,selectedDay.reportDate]:
-    [tick,state.language,state.scope,state.selected,state.date,state.today,state.timer?.started_ms,state.timer?.task,state.timer?.paused,state.timer?.agents,state.timer?.timeline]);
-  if(key!==renderKey){drawLists();renderKey=key}
+  if(page==='today')updateHistory();
   if(returning)switchPage('rex');
   else if(started&&page==='rex'&&quiet())switchPage('timer');
   else if(wasQuiet&&!quiet()&&page==='rex')loadRex();

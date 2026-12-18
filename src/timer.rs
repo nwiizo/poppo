@@ -251,6 +251,11 @@ impl Timer {
         self.saved_ms.saturating_add(running)
     }
 
+    pub fn deadline(&self) -> Option<i64> {
+        self.since_ms?
+            .checked_add(self.limit_ms?.saturating_sub(self.saved_ms))
+    }
+
     pub fn clock(&self, now: i64) -> String {
         let elapsed = self.elapsed(now);
         match self.limit_ms {
@@ -504,20 +509,15 @@ impl Default for Config {
 
 impl Config {
     pub fn validate(&self) -> Result<()> {
-        ensure!(
-            self.volume <= 100 && self.break_volume <= 100,
-            "volume must be 0–100"
-        );
-        ensure!(
-            [
-                self.focus_minutes,
-                self.short_break_minutes,
-                self.long_break_minutes
-            ]
-            .iter()
-            .all(|v| (1..=180).contains(v)),
-            "minutes must be 1–180"
-        );
+        ensure!(self.volume <= 100, "volume must be 0–100");
+        ensure!(self.break_volume <= 100, "break_volume must be 0–100");
+        for (field, minutes) in [
+            ("focus_minutes", self.focus_minutes),
+            ("short_break_minutes", self.short_break_minutes),
+            ("long_break_minutes", self.long_break_minutes),
+        ] {
+            ensure!((1..=180).contains(&minutes), "{field} must be 1–180");
+        }
         ensure!(
             (1..=12).contains(&self.long_break_every),
             "long_break_every must be 1–12"
@@ -951,8 +951,7 @@ impl State {
     pub fn expire(&mut self, now: i64) -> Result<bool> {
         let mut expired = false;
         while let Some(t) = &self.timer
-            && let (Some(since), Some(limit)) = (t.since_ms, t.limit_ms)
-            && let Some(end) = since.checked_add(limit.saturating_sub(t.saved_ms))
+            && let Some(end) = t.deadline()
             && now >= end
         {
             let was_break = t.mode == Mode::Break;

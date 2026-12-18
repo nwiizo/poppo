@@ -304,6 +304,54 @@ fn broken_state_is_not_overwritten() {
 }
 
 #[test]
+fn invalid_saved_settings_never_replace_the_timer_or_its_history() {
+    let home = TempDir::new().unwrap();
+    let path = home.path().join("state.json");
+    let run = |args: &[&str]| {
+        app(&home)
+            .env("POPPO_HOME", home.path())
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    // Given a valid legacy file, omitted settings still use their defaults.
+    std::fs::write(&path, r#"{"note":"","history":[]}"#).unwrap();
+    ok(run(&["track", "off"]));
+    ok(run(&["quick"]));
+    ok(run(&["stop"]));
+    ok(run(&["quick"]));
+    let valid = std::fs::read(&path).unwrap();
+    for (field, value) in [
+        ("focus_minutes", serde_json::json!(0)),
+        ("short_break_minutes", serde_json::json!(181)),
+        ("long_break_every", serde_json::json!(0)),
+        ("break_volume", serde_json::json!(101)),
+        ("scope", serde_json::json!("not a session")),
+    ] {
+        let mut state: serde_json::Value = serde_json::from_slice(&valid).unwrap();
+        state["config"][field] = value;
+        let bad = state.to_string();
+        std::fs::write(&path, &bad).unwrap();
+        // When a reader or a writer sees an invalid setting, neither may use it.
+        for args in [&["status", "--json"][..], &["stop"]] {
+            let out = run(args);
+            assert_eq!(out.status.code(), Some(1), "{field} {args:?}");
+            assert!(out.stdout.is_empty());
+            let message = String::from_utf8(out.stderr).unwrap();
+            assert!(
+                message.contains("state.json") && message.contains(field),
+                "{message}"
+            );
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), bad);
+        }
+    }
+    std::fs::write(&path, valid).unwrap();
+    ok(run(&["stop"]));
+    let saved: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    assert_eq!(saved["history"].as_array().unwrap().len(), 2);
+}
+
+#[test]
 fn break_deadlines_start_one_focus_even_after_sleep_and_can_opt_out() {
     let home = TempDir::new().unwrap();
     let run = |args: &[&str]| {

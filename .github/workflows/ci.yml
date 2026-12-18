@@ -29,5 +29,9 @@ jobs:
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           sh macos/bundle.sh --universal
-          cd target
-          shasum -a 256 -c Poppo-macOS-universal.zip.sha256
+          sh macos/sparkle.sh inspect
+          sh macos/sparkle.sh preflight --ad-hoc
+          if sh macos/sparkle.sh preflight; then
+            echo "An ad hoc build passed the notarized release check" >&2
+            exit 1
+          fi

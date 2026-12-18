@@ -2,7 +2,7 @@ use std::{
     env,
     fs::{self, File},
     io::ErrorKind,
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 use anyhow::{Context, Result};
@@ -10,6 +10,11 @@ use jiff::Timestamp;
 use tempfile::NamedTempFile;
 
 use crate::timer::{Action, Agents, Source, State};
+
+#[cfg(target_os = "macos")]
+mod menu;
+#[cfg(target_os = "macos")]
+pub use menu::MenuReader;
 
 pub struct Snapshot {
     pub state: State,
@@ -33,7 +38,11 @@ fn data_dir() -> Result<PathBuf> {
 }
 
 pub fn update(action: Option<Action>) -> Result<Snapshot> {
-    transaction(|state, now| {
+    update_in(&data_dir()?, action)
+}
+
+fn update_in(dir: &Path, action: Option<Action>) -> Result<Snapshot> {
+    transaction_in(dir, |state, now| {
         let expired = state.expire(now)?;
         let changed = action.is_some();
         if let Some(action) = action {
@@ -141,22 +150,39 @@ fn record(scope: &str, since: i64, sample: Agents, source: Source) -> Result<()>
 }
 
 pub(crate) fn load() -> Result<Option<State>> {
-    let path = data_dir()?.join("state.json");
-    match fs::read(&path) {
-        Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes).with_context(|| {
-            format!(
-                "{} を読み取れません。元のファイルは保持しました",
-                path.display()
-            )
-        })?)),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e.into()),
-    }
+    load_file(&data_dir()?.join("state.json"))
+}
+
+fn load_file(path: &Path) -> Result<Option<State>> {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e).with_context(|| path.display().to_string()),
+    };
+    let state: State = serde_json::from_slice(&bytes).with_context(|| {
+        format!(
+            "{} を読み取れません。元のファイルは保持しました",
+            path.display()
+        )
+    })?;
+    state.config.validate().with_context(|| {
+        format!(
+            "{} の設定が不正です。元のファイルは保持しました",
+            path.display()
+        )
+    })?;
+    Ok(Some(state))
 }
 
 fn transaction(change: impl FnOnce(&mut State, i64) -> Result<(bool, bool)>) -> Result<Snapshot> {
-    let dir = data_dir()?;
-    fs::create_dir_all(&dir).with_context(|| format!("{} を作成できません", dir.display()))?;
+    transaction_in(&data_dir()?, change)
+}
+
+fn transaction_in(
+    dir: &Path,
+    change: impl FnOnce(&mut State, i64) -> Result<(bool, bool)>,
+) -> Result<Snapshot> {
+    fs::create_dir_all(dir).with_context(|| format!("{} を作成できません", dir.display()))?;
     // Lock a separate file because persist replaces the state inode.
     let lock = File::options()
         .create(true)
@@ -166,12 +192,12 @@ fn transaction(change: impl FnOnce(&mut State, i64) -> Result<(bool, bool)>) -> 
         .open(dir.join("poppo.lock"))?;
     lock.lock()?;
     let path = dir.join("state.json");
-    let mut state = load()?.unwrap_or_default();
+    let mut state = load_file(&path)?.unwrap_or_default();
     let migrated = state.migrate_free_task();
     let now = Timestamp::now().as_millisecond();
     let (expired, changed) = change(&mut state, now)?;
     if expired || changed || migrated {
-        let mut tmp = NamedTempFile::new_in(&dir)?;
+        let mut tmp = NamedTempFile::new_in(dir)?;
         serde_json::to_writer(&mut tmp, &state)?;
         tmp.as_file().sync_all()?;
         tmp.persist(path)?;

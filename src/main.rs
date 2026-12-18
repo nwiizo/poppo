@@ -14,6 +14,8 @@ mod page;
 mod rex;
 mod store;
 mod timer;
+#[cfg(target_os = "macos")]
+mod updates;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};

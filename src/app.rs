@@ -23,12 +23,15 @@ use tray_icon::{
 };
 use wry::{WebView, WebViewBuilderExtDarwin};
 
+mod appearance;
 use crate::{
     controls::Controls,
     page::Page,
     rex, store,
-    timer::{Action, Config, Mode},
+    timer::{Action, Config},
+    updates::{Status as UpdateStatus, Updates},
 };
+use appearance::Appearance;
 
 enum Message {
     Click(Rect),
@@ -51,14 +54,21 @@ enum Input {
     Hide,
     Settings,
     SettingsReady,
+    Appearance {
+        value: Appearance,
+    },
     Login {
         enabled: bool,
     },
     LoginItems,
+    Updates {
+        enabled: bool,
+    },
     CloseSettings,
     Quit,
     Earlier {
         before: i64,
+        request: u64,
     },
     Round {
         started_ms: i64,
@@ -109,7 +119,7 @@ impl RexRequest {
     }
 }
 
-const COMPACT: LogicalSize<f64> = LogicalSize::new(340.0, 392.0);
+const COMPACT: LogicalSize<f64> = Page::Panel.size();
 const HISTORY: LogicalSize<f64> = LogicalSize::new(568.0, 548.0);
 
 fn place(window: &Window, rect: Option<Rect>) {
@@ -150,9 +160,22 @@ struct Preferences {
     view: WebView,
     window: Window,
     last: Option<Config>,
+    updates: Option<Updates>,
+    last_update: Option<UpdateStatus>,
 }
 
 impl Preferences {
+    fn show_updates(&mut self) {
+        let status = self
+            .updates
+            .as_ref()
+            .map_or(UpdateStatus::Unavailable, Updates::status);
+        if self.last_update != Some(status) {
+            deliver(&self.view, Ok(json!({"updates":status})));
+            self.last_update = Some(status);
+        }
+    }
+
     fn login(&self, change: Option<bool>) {
         use crate::login::{self, Action};
         let result = match change {
@@ -178,44 +201,25 @@ impl Preferences {
 }
 
 fn refresh(
+    reader: &mut store::MenuReader,
     controls: &mut Controls,
     preferences: &mut Preferences,
     action: Option<Action>,
 ) -> Result<Value> {
-    let store::Snapshot {
-        state,
-        now,
-        expired,
-    } = store::update(action)?;
-    preferences.sync(&state.config);
-    let mut title = match &state.timer {
-        Some(t) => format!(
-            "{} {}",
-            if t.since_ms.is_none() {
-                state.config.language.pick("中断", "Pause")
-            } else {
-                match t.mode {
-                    Mode::Review => state.config.language.pick("確認", "Review"),
-                    other => other.label(state.config.language),
-                }
-            },
-            t.clock(now)
-        ),
-        None => controls.idle_title(&state),
-    };
-    if state.scope() != "off"
-        && let Some(t) = &state.timer
-        && t.tracking_since(now).is_some()
-    {
-        match t.active(now) {
-            Some(n) if !t.agents.unavailable_hosts.is_empty() => title.push_str(&format!(" ×{n}+")),
-            Some(n) => title.push_str(&format!(" ×{n}")),
-            None => title.push_str(" ×–"),
-        }
-    }
-    controls.tray.set_title(Some(title));
+    let snapshot = reader.update(action)?.snapshot;
+    sync_menu(controls, preferences, snapshot);
+    panel_data(snapshot)
+}
+
+fn sync_menu(controls: &mut Controls, preferences: &mut Preferences, snapshot: &store::Snapshot) {
+    preferences.sync(&snapshot.state.config);
+    controls.sync(&snapshot.state, snapshot.now, snapshot.expired);
+}
+
+fn panel_data(snapshot: &store::Snapshot) -> Result<Value> {
+    let state = &snapshot.state;
+    let now = snapshot.now;
     let day = state.today(now)?;
-    controls.sync(&state, now, expired);
     let timer = state.timer.as_ref().map(|t| {
         json!({
             "mode": t.mode, "task":t.task, "clock":t.clock(now),"started_ms":t.started_ms,"timeline":t.timeline,
@@ -231,8 +235,8 @@ fn refresh(
     )
 }
 
-fn earlier(before: i64) -> Result<Value> {
-    let state = store::update(None)?.state;
+fn earlier(reader: &store::MenuReader, before: i64, request: u64) -> Result<Value> {
+    let state = reader.displayed()?;
     let entries: Vec<_> = state
         .history
         .iter()
@@ -240,7 +244,9 @@ fn earlier(before: i64) -> Result<Value> {
         .filter(|e| e.ended_ms < before)
         .take(21)
         .collect();
-    Ok(json!({"earlier":&entries[..entries.len().min(20)],"more":entries.len()>20}))
+    Ok(
+        json!({"request":request,"earlier":&entries[..entries.len().min(20)],"more":entries.len()>20}),
+    )
 }
 
 fn deliver(view: &WebView, reply: Result<Value>) {
@@ -274,9 +280,9 @@ pub fn launch() -> Result<()> {
     }
     let mut event_loop = EventLoopBuilder::<Message>::with_user_event().build();
     event_loop.set_activation_policy(ActivationPolicy::Accessory);
-    let app = NSApplication::sharedApplication(
-        MainThreadMarker::new().context("Poppo requires the main thread")?,
-    );
+    let mtm = MainThreadMarker::new().context("Poppo requires the main thread")?;
+    let app = NSApplication::sharedApplication(mtm);
+    Appearance::load().apply(&app);
     let window = WindowBuilder::new()
         .with_title("Poppo")
         .with_decorations(false)
@@ -316,20 +322,26 @@ pub fn launch() -> Result<()> {
                 let _ = ipc.send_event(Message::Input(request.body().clone()));
             })
             .build(host)
+            .inspect(|view| page.style(view, mtm))
     };
     let view = webview(&window, Page::Panel)?;
     let settings_window = WindowBuilder::new()
         .with_title("Poppo の設定")
         .with_visible(false)
         .with_resizable(false)
-        .with_inner_size(LogicalSize::new(402.0, 616.0))
+        .with_inner_size(Page::Settings.size())
         .build(&event_loop)?;
     let mut preferences = Preferences {
         view: webview(&settings_window, Page::Settings)?,
         window: settings_window,
         last: None,
+        updates: Updates::start(mtm)
+            .inspect_err(|_| crate::diagnostics::record("updates_unavailable"))
+            .ok(),
+        last_update: None,
     };
     let proxy = event_loop.create_proxy();
+    let mut reader = store::MenuReader::new()?;
     let mut next = Instant::now();
     let mut next_inbox = next + Duration::from_secs(15);
     let mut busy = false;
@@ -372,21 +384,45 @@ pub fn launch() -> Result<()> {
             }
             blur = None;
         }
+        // A quick open/close or timer operation can occur between two polls.
+        if matches!(&event, Event::Reopen { .. } | Event::UserEvent(
+            Message::Click(_) | Message::Right | Message::Input(_)
+        )) && let Some(updates) = &mut preferences.updates {
+            updates.interrupt();
+        }
         match event {
             Event::LoopDestroyed => controls.shutdown(),
             Event::NewEvents(_) if Instant::now() >= next => {
                 next = Instant::now() + Duration::from_secs(1);
+                let visible = window.is_visible();
+                let settings_visible = preferences.window.is_visible();
                 // An accessory app can deactivate without a window resigning key.
-                if blur.is_none()
-                    && !app.isActive()
-                    && let Some(open) = [&window, &preferences.window]
-                        .into_iter()
-                        .find(|w| w.is_visible())
-                {
+                if blur.is_none() && (visible || settings_visible) && !app.isActive() {
+                    let open = if visible { &window } else { &preferences.window };
                     blur = Some((open.id(), Instant::now() + Duration::from_millis(200)));
                 }
-                deliver(&view, refresh(controls, &mut preferences, None));
-                if !window.is_visible() {
+                let idle = match reader.poll() {
+                    Ok(update) => {
+                        sync_menu(controls, &mut preferences, update.snapshot);
+                        if update.needs_panel(visible) {
+                            deliver(&view, panel_data(update.snapshot));
+                        }
+                        !visible && !settings_visible && update.snapshot.state.timer.is_none()
+                    }
+                    Err(error) => {
+                        if visible {
+                            deliver(&view, Err(error));
+                        }
+                        false
+                    }
+                };
+                if let Some(updates) = &mut preferences.updates {
+                    updates.tick(idle);
+                }
+                if settings_visible {
+                    preferences.show_updates();
+                }
+                if !visible {
                     next_inbox = Instant::now() + Duration::from_secs(15);
                 } else if Instant::now() >= next_inbox {
                     next_inbox = Instant::now() + Duration::from_secs(15);
@@ -428,10 +464,13 @@ pub fn launch() -> Result<()> {
                     crate::diagnostics::record("webview_reload_failed");
                 }
             }
-            Event::Reopen { .. } => show(&window, &view, controls.tray.rect()),
+            Event::Reopen { .. } => {
+                deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
+                show(&window, &view, controls.tray.rect());
+            }
             Event::UserEvent(Message::Right) => {
                 let action = controls.right_click();
-                let reply = refresh(controls, &mut preferences, Some(action));
+                let reply = refresh(&mut reader, controls, &mut preferences, Some(action));
                 if reply.is_err() {
                     show(&window, &view, controls.tray.rect());
                 }
@@ -441,6 +480,7 @@ pub fn launch() -> Result<()> {
                 if window.is_visible() {
                     window.set_visible(false);
                 } else {
+                    deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
                     show(&window, &view, Some(rect));
                 }
             }
@@ -469,24 +509,36 @@ pub fn launch() -> Result<()> {
                 Ok(Input::Ready) => {
                     window.set_inner_size(COMPACT);
                     place(&window, controls.tray.rect());
-                    deliver(&view, refresh(controls, &mut preferences, None));
+                    deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
                 }
                 Ok(Input::Layout { history }) => {
                     window.set_inner_size(if history { HISTORY } else { COMPACT });
                     place(&window, controls.tray.rect());
                 }
                 Ok(Input::SettingsReady) => {
+                    deliver(&preferences.view, Ok(json!({"appearance":Appearance::load()})));
                     preferences.last = None;
-                    deliver(&view, refresh(controls, &mut preferences, None));
+                    deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
+                    preferences.last_update = None;
+                    preferences.show_updates();
                     if preferences.window.is_visible() {
                         preferences.login(None);
                     }
                 }
+                Ok(Input::Appearance { value }) => value.save(&app),
                 Ok(Input::Login { enabled }) => preferences.login(Some(enabled)),
                 Ok(Input::LoginItems) => crate::login::open_settings(),
+                Ok(Input::Updates { enabled }) => {
+                    if let Some(updates) = &mut preferences.updates {
+                        updates.set_enabled(enabled);
+                    }
+                    preferences.last_update = None;
+                    preferences.show_updates();
+                }
                 Ok(Input::Settings) => {
                     window.set_visible(false);
                     preferences.login(None);
+                    preferences.show_updates();
                     show(&preferences.window, &preferences.view, controls.tray.rect());
                     let sender = proxy.clone();
                     thread::spawn(move || {
@@ -497,7 +549,11 @@ pub fn launch() -> Result<()> {
                 }
                 Ok(Input::CloseSettings) => preferences.window.set_visible(false),
                 Ok(Input::Hide) => window.set_visible(false),
-                Ok(Input::Earlier { before }) => deliver(&view, earlier(before)),
+                Ok(Input::Earlier { before, request }) => {
+                    let reply = earlier(&reader, before, request)
+                        .unwrap_or_else(|error| json!({"request":request,"error":error.to_string()}));
+                    deliver(&view, Ok(reply));
+                }
                 Ok(Input::Round { started_ms }) => {
                     if checking_round {
                         deliver(&view, Ok(json!({"round":{"started_ms":started_ms,"error":true}})));
@@ -515,7 +571,7 @@ pub fn launch() -> Result<()> {
                 }
                 Ok(Input::Day{date})=>{
                     let result=crate::timer::parse_date(&date).map_err(anyhow::Error::msg).and_then(|date|{
-                        let state=store::update(None)?.state;
+                        let state=reader.displayed()?;
                         Ok(json!({"reportDate":date.to_string(),"day":state.day(date)?}))
                     });
                     deliver(&view,result);
@@ -531,7 +587,7 @@ pub fn launch() -> Result<()> {
                     return;
                 }
                 Ok(Input::Timer { action }) => {
-                    let reply = refresh(controls, &mut preferences, Some(action));
+                    let reply = refresh(&mut reader, controls, &mut preferences, Some(action));
                     if preferences.window.is_visible()
                         && let Err(e) = &reply
                     {

@@ -25,7 +25,7 @@ fn main() -> anyhow::Result<()> {
     let build = |page: Page| -> anyhow::Result<_> {
         let window = WindowBuilder::new()
             .with_visible(false)
-            .with_inner_size(tao::dpi::LogicalSize::new(340.0, 392.0))
+            .with_inner_size(page.size())
             .build(&event_loop)?;
         let proxy = event_loop.create_proxy();
         let web = page
@@ -34,6 +34,21 @@ fn main() -> anyhow::Result<()> {
                 let _ = proxy.send_event(request.body().clone());
             })
             .build(&window)?;
+        page.style(
+            &web,
+            objc2::MainThreadMarker::new().expect("WebKit main thread"),
+        );
+        if page == Page::Panel {
+            use wry::WebViewExtMacOS;
+            let host = web.ns_window();
+            let layer = host
+                .contentView()
+                .and_then(|view| view.layer())
+                .expect("panel layer");
+            assert!(!host.isOpaque());
+            assert_eq!(layer.cornerRadius(), 24.0);
+            assert!(layer.masksToBounds());
+        }
         Ok((web, window))
     };
     let (panel, _panel_window) = build(Page::Panel)?;
@@ -58,18 +73,41 @@ fn main() -> anyhow::Result<()> {
     let mut scoped = Value::Null;
     let mut settings_changes = Vec::new();
     let mut login = Vec::new();
+    let mut updates = Vec::new();
     let mut focused = Vec::new();
     let mut copies = Vec::new();
     let mut planned = Value::Null;
+    let mut layouts = Vec::new();
+    let mut appearances = Vec::new();
+    let mut history = Value::Null;
+    let mut earlier_requests = 0;
+    let report = std::env::var_os("POPPO_TEST_REPORT")
+        .map(std::fs::read)
+        .transpose()?
+        .map(|bytes| serde_json::from_slice::<Value>(&bytes))
+        .transpose()?;
+    if let Some(day) = &report {
+        anyhow::ensure!(
+            day["entries"]
+                .as_array()
+                .is_some_and(|entries| !entries.is_empty()),
+            "POPPO_TEST_REPORT requires a nonempty poppo report --json file"
+        );
+    }
     event_loop.run_return(|event, _, control| {
         *control = ControlFlow::WaitUntil(deadline);
         if let Event::UserEvent(raw) = event {
             if let Ok(message) = serde_json::from_str::<Value>(&raw) {
                 match message["kind"].as_str() {
                     Some("prepare") => planned = message["action"].clone(),
+                    Some("layoutCheck") => layouts.push(message),
+                    Some("appearance") => appearances.push(message["value"].clone()),
                     Some("resumePanel") => resume_panel = message,
                     Some("timeline")=>timeline=message,
+                    Some("historyCheck")=>history=message,
+                    Some("earlier")=>earlier_requests+=1,
                     Some("login"|"loginitems")=>login.push(message),
+                    Some("updates")=>updates.push(message["enabled"].clone()),
                     Some("day"|"copy") if message["date"].is_string()=>dates.push(message["date"].clone()),
                     Some("timer") if matches!(message["action"]["op"].as_str(),Some("pause"|"resume")) => pause_actions.push(message["action"].clone()),
                     Some("timer") if message["action"]["op"]=="settings" => settings_changes.push(message["action"].clone()),
@@ -109,6 +147,16 @@ fn main() -> anyhow::Result<()> {
                             document.getElementById('reload').click();
                             const startButton = document.getElementById('start');
                             const duration = document.getElementById('minutes');
+                            function checkTimer(name) {
+                                const main=document.querySelector('main');
+                                const clock=document.getElementById('clock');
+                                const rect=clock.getBoundingClientRect();
+                                send('layoutCheck',{name,overflow:main.scrollHeight-main.clientHeight,
+                                    fits:main.scrollWidth<=main.clientWidth,
+                                    centered:Math.abs(rect.left+rect.width/2-innerWidth/2)<1,
+                                    readable:parseFloat(getComputedStyle(clock).fontSize)>=36});
+                            }
+                            checkTimer('ready');
                             duration.value = '40';
                             duration.dispatchEvent(new Event('change'));
                             if (startButton?.getClientRects().length && startButton.textContent === 'Start') {
@@ -124,7 +172,17 @@ fn main() -> anyhow::Result<()> {
                             const agents = {working:runs,sessions:{s:'Test'},panes:{'block:a':'実装'},titles:{'block:a':'Poppo <UI>'},parallel};
                             const timer = {mode:'Flow',clock:'02:00',started_ms:1000,agents,active:2,remote_active:1};
                             window.receive({...state,now:121000,timer,scope:'all',language:'ja'});
+                            checkTimer('live');
                             document.querySelector('[data-page="rex"]').click();
+                            const trio=['UI','Tests','Docs'].map((name,i)=>({...work,
+                                block_id:'block:'+i,title:name+' の変更を確認',app:['Codex','Claude Code','Gemini CLI'][i]}));
+                            const panes=Object.fromEntries(trio.map((w,i)=>[w.block_id,['UI','Tests','Docs'][i]]));
+                            window.receive({...state,timer:{...timer,active:3,agents:{...agents,working:trio,
+                                panes,parallel:{...parallel,runs:trio}}}});
+                            const main=document.querySelector('main');
+                            send('layoutCheck',{name:'rex',overflow:main.scrollHeight-main.clientHeight,
+                                fits:main.scrollWidth<=main.clientWidth&&document.querySelectorAll('#liveRex .identity').length===3});
+                            window.receive({...state,timer});
                             const live=document.getElementById('rex').innerText;
                             document.querySelector('#liveRex .jump')?.click();
                             window.receive({focusError:'closed'});
@@ -304,6 +362,7 @@ fn main() -> anyhow::Result<()> {
                                     window.receive({...state,language,timer:{...idleFocus,mode,clock:'12:34',paused}});
                                     const buttons=[...controls.querySelectorAll('button:not([hidden])')];
                                     const center=buttons[1];
+                                    checkTimer(mode+(paused?' paused':' running'));
                                     const bounds=center?.getBoundingClientRect();
                                     const fits=buttons.every(b=>b.scrollWidth<=b.clientWidth);
                                     if(bounds&&Math.abs(bounds.left+bounds.width/2-innerWidth/2)<1&&fits&&
@@ -325,6 +384,7 @@ fn main() -> anyhow::Result<()> {
                             window.receive({...state,date:'2026-12-17',language:'ja',timer:{...timer,timeline},today:{...today,entries:[]}});
                             const chip=document.getElementById('resumeChanges');
                             const summaryText=chip?.innerText;
+                            checkTimer('resumed');
                             chip?.click();
                             const linksCount=document.querySelectorAll('#changeList .jump').length;
                             document.querySelector('[data-page="today"]').click();
@@ -342,9 +402,30 @@ fn main() -> anyhow::Result<()> {
                             window.ipc.postMessage(JSON.stringify({kind:'timeline',summaryText,linksCount,pieces,detail,countCards,back:calendar?.value}));
                             })();
                         "#).expect("Rex refresh and timer starts");
+                        let entries = report.as_ref().map(|day| &day["entries"]);
+                        web.evaluate_script(&format!("({})({})", include_str!("history.js"), json!(entries)))
+                            .expect("History navigation");
                     } else {
                         web.evaluate_script(r#"
                             const preferences={language:'ja',auto_focus:true,auto_start:false,stop_if_idle:false,volume:0,break_volume:0,scope:'all',short_break_minutes:5,long_break_minutes:15,focus_minutes:25,long_break_every:5};
+                            window.receive(preferences);
+                            const updater=document.getElementById('autoUpdate');
+                            window.receive({appearance:'dark'});
+                            const theme=value=>document.querySelector('input[name=appearance][value='+value+']');
+                            if(theme('dark')?.checked){
+                                theme('light').click();
+                                theme('dark').click();
+                            }
+                            send('layoutCheck',{name:'settings',fits:document.documentElement.scrollWidth<=innerWidth,
+                                overflow:document.documentElement.scrollHeight-innerHeight});
+                            window.receive({updates:'off'});
+                            if(!updater.checked&&updater.closest('label').innerText.includes('自動更新'))updater.click();
+                            window.receive({updates:'pending'});
+                            window.receive({...preferences,language:'en'});
+                            if(theme('dark')?.checked)theme('auto').click();
+                            if(updater.checked&&updater.closest('label').innerText.includes('idle'))updater.click();
+                            window.receive({updates:'unavailable'});
+                            updater.click();
                             window.receive(preferences);
                             const auto=document.getElementById('auto_focus');
                             if(auto?.checked)auto.click();
@@ -388,6 +469,24 @@ fn main() -> anyhow::Result<()> {
         closed == [true, true] && refreshed,
         "Escape {closed:?} and Rex refresh {refreshed} after reload"
     );
+    assert_eq!(updates, [json!(true), json!(false)]);
+    assert_eq!(appearances, [json!("light"), json!("dark"), json!("auto")]);
+    assert_eq!(layouts.len(), 13);
+    for layout in &layouts {
+        assert_eq!(layout["fits"], true, "{layout}");
+        assert_eq!(layout["overflow"], 0, "{layout}");
+        if layout["name"] != "settings" && layout["name"] != "rex" {
+            assert_eq!(layout["centered"], true, "{layout}");
+            assert_eq!(layout["readable"], true, "{layout}");
+        }
+    }
+    eprintln!("WebKit history: {history}");
+    assert_eq!(
+        earlier_requests, 5,
+        "Repeated clicks must share one request per page"
+    );
+    assert_eq!(history["correct"], true);
+    assert_eq!(history["stable"], true);
     assert_eq!(
         login,
         [

@@ -8,10 +8,18 @@
     <key>CFBundleExecutable</key><string>poppo</string>
     <key>CFBundleIconFile</key><string>Poppo.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>2</string>
-    <key>CFBundleShortVersionString</key><string>0.1.1</string>
+    <key>CFBundleVersion</key><string>5</string>
+    <key>CFBundleShortVersionString</key><string>0.1.2</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>LSMinimumSystemVersion</key><string>12.0</string>
+    <key>SUFeedURL</key><string>https://github.com/nwiizo/poppo/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key><string>qO8XpzNssBIdvWmvtx5N84ifdMrRT9wFwa3/ZECcPCA=</string>
+    <key>SURequireSignedFeed</key><true/>
+    <key>SURequireFeedBundleIdentifier</key><true/>
+    <key>SUVerifyUpdateBeforeExtraction</key><true/>
+    <key>SUEnableAutomaticChecks</key><false/>
+    <key>SUAutomaticallyUpdate</key><true/>
+    <key>SUScheduledCheckInterval</key><integer>86400</integer>
 </dict>
 </plist>

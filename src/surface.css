@@ -1,0 +1,41 @@
+:root{
+  color-scheme:light dark;
+  --text:#192331;--muted:#526171;--accent:#b43529;--focus:#286cc6;
+  --bg:rgba(242,247,251,.80);--mist:#c6e4ff75;--warm:#ffe1cc54;
+  --card:#ffffffa8;--soft:#607b9914;--line:#314d6b22;--edge:#ffffffc7;
+  --tint:#ffe3db;--solid:#172332;--on-solid:#fff;--success:#11705b;
+  --lift:0 1px 2px #132f5014,0 3px 9px #1a324410,inset 0 0 0 1px var(--edge);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --text:#f6f8fc;--muted:#bdc8d7;--accent:#ff9988;--focus:#90c9ff;
+    --bg:rgba(25,31,42,.84);--mist:#4467954d;--warm:#9a5a5024;
+    --card:#ffffff13;--soft:#05091130;--line:#e6f1ff21;--edge:#e6f1ff24;
+    --tint:#643e3c;--solid:#f3f7fe;--on-solid:#142137;--success:#71e0bf;
+    --lift:0 2px 6px #080c1433,inset 0 0 0 1px var(--edge);
+  }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  :root{--bg:Canvas;--text:CanvasText;--muted:CanvasText;--mist:transparent;--warm:transparent;--edge:var(--line)}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{
+  margin:0;color:var(--text);font:13px -apple-system,BlinkMacSystemFont,sans-serif;
+  -webkit-user-select:none;accent-color:var(--focus);
+  background:radial-gradient(ellipse at 5% 0%,var(--mist),transparent 72%),
+    radial-gradient(ellipse at 95% 90%,var(--warm),transparent 64%),var(--bg);
+  background-attachment:fixed;
+}
+button,select,input{min-width:0;font:inherit;color:inherit;border:0;border-radius:999px}
+button,select,input[type=checkbox],input[type=range]{cursor:pointer}
+button{background:transparent;padding:7px 10px;font-weight:500}
+button:hover{background:var(--soft)}
+button:active{opacity:.76}
+:disabled{opacity:.52;cursor:default}
+select,input[type=date]{background:var(--card);border:1px solid var(--line);padding:5px 9px}
+input[type=range]{margin:0;height:18px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+@media(prefers-reduced-motion:no-preference){
+  button,select{transition:background-color .13s,box-shadow .13s,opacity .13s}
+}

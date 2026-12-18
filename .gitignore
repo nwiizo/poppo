@@ -10,3 +10,12 @@
 /logs/
 *.app/
 *.dmg
+*.p8
+*.p12
+*.pfx
+*.key
+*.pem
+*.cer
+*.csr
+*.certSigningRequest
+*.keychain-db

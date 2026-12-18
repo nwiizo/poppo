@@ -1,9 +1,23 @@
 #!/bin/sh
 # Run from the crate root with `sh macos/bundle.sh`.
-# To build the release ZIP, use `sh macos/bundle.sh --universal`.
+# For a local ZIP use --universal. See UPDATES.md for Developer ID signing.
 set -eu
 cd "$(dirname "$0")/.."
 target=${CARGO_TARGET_DIR:-target}
+identity=
+if [ "$#" = 3 ] && [ "$1" = --universal ] && [ "$2" = --sign ]; then
+    identity=$3
+    # Select one identity by its full fingerprint. Never fall back to ad hoc.
+    case "$identity" in
+        *[!0-9A-Fa-f]*|'') echo 'Expected a Developer ID Application SHA-1 fingerprint.' >&2; exit 2 ;;
+    esac
+    if [ "${#identity}" != 40 ] || ! security find-identity -v -p codesigning |
+        grep -iFq "$identity \"Developer ID Application:"; then
+        echo 'No matching Developer ID Application signing identity.' >&2
+        exit 1
+    fi
+    set -- --universal
+fi
 if [ "$#" = 0 ]; then
     cargo build --release --locked
     dist=$target
@@ -19,10 +33,11 @@ elif [ "$#" = 1 ] && [ "$1" = --universal ]; then
         "$target/x86_64-apple-darwin/release/poppo" -output "$binary"
     lipo "$binary" -verify_arch arm64 x86_64
 else
-    echo 'Usage: sh macos/bundle.sh [--universal]' >&2
+    echo 'Usage: sh macos/bundle.sh [--universal [--sign SHA1]]' >&2
     exit 2
 fi
 app="$dist/Poppo.app"
+sh macos/sparkle.sh embed "$app"
 icons="$dist/Poppo.iconset"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icons"
 install -m 755 "$binary" "$app/Contents/MacOS/poppo"
@@ -38,8 +53,20 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$icons" -o "$app/Contents/Resources/Poppo.icns"
 plutil -lint "$app/Contents/Info.plist"
-codesign --force --sign - "$app"
-codesign --verify --strict "$app"
+if [ -n "$identity" ]; then
+    framework="$app/Contents/Frameworks/Sparkle.framework"
+    version_dir="$framework/Versions/Current"
+    for component in "$version_dir/XPCServices/Downloader.xpc" \
+                     "$version_dir/XPCServices/Installer.xpc" \
+                     "$version_dir/Autoupdate" "$version_dir/Updater.app" "$framework"; do
+        codesign --force --options runtime --timestamp --sign "$identity" \
+            --preserve-metadata=identifier,entitlements "$component"
+    done
+    codesign --force --options runtime --timestamp --sign "$identity" "$app"
+else
+    codesign --force --sign - "$app"
+fi
+codesign --verify --deep --strict "$app"
 if [ "${1:-}" = --universal ]; then
     version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
     test "$("$app/Contents/MacOS/poppo" --version)" = "poppo $version"

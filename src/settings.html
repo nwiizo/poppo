@@ -2,36 +2,56 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' poppo: 'unsafe-inline'; script-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Poppo</title>
+<link rel="stylesheet" href="surface.css">
 <style>
-:root{color-scheme:light dark;--bg:#f6f5f3;--card:#fff;--ink:#22252c;--muted:#656871;--line:#22252c18;--accent:#d94436}
-@media(prefers-color-scheme:dark){:root{--bg:#25262a;--card:#333439;--ink:#fffcf9;--muted:#bdbfc6;--line:#ffffff18;--accent:#ff8374}}
-*{box-sizing:border-box}
-body{margin:0;padding:14px 20px;background:var(--bg);color:var(--ink);font:13px -apple-system,sans-serif;-webkit-user-select:none;accent-color:var(--accent)}
-h2{font-size:12px;font-weight:600;color:var(--muted);margin:14px 3px 6px}
-section{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:0 13px}
-label,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-label{min-height:38px}
-label+label{border-top:1px solid var(--line)}
-select,button{font:inherit;color:inherit;cursor:pointer}
-select{max-width:210px;min-width:106px;padding:3px 7px;border-radius:7px}
-output{width:38px;text-align:right;font-variant-numeric:tabular-nums}
-input{width:125px;cursor:pointer}
-input[type=checkbox]{width:17px;height:17px}
-footer{font-size:12px;color:var(--muted);margin:15px 2px}
-button{font-weight:600;padding:6px 20px;border:0;border-radius:8px;background:#cf3b30;color:white}
-#loginItems{font-size:12px;padding:4px 8px}
+body{padding:12px 16px 9px;min-height:100vh}
+h2{font-size:12px;font-weight:600;color:var(--muted);margin:10px 6px 5px}
+section{background:var(--card);box-shadow:var(--lift);border-radius:18px;padding:1px 13px}
+section>label,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+section>label,.appearance{min-height:36px}
+section>*+label{border-top:1px solid var(--line)}
+select{max-width:190px;min-width:106px;padding:3px 7px;font-size:12px;background:var(--soft)}
+output{width:38px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+input[type=range]{width:112px}
+input[type=checkbox]{appearance:none;position:relative;flex:none;margin:0;width:34px;height:21px;background:#808a965c;box-shadow:inset 0 0 0 1px var(--line)}
+input[type=checkbox]::before{content:"";position:absolute;inset:2px auto 2px 2px;width:17px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003}
+input[type=checkbox]:checked{background:var(--focus)}
+input[type=checkbox]:checked::before{transform:translateX(13px)}
+input[type=checkbox]:indeterminate::before{transform:translateX(6px)}
+input:disabled{cursor:default}
+.appearance{padding:6px 0}
+.themes{position:relative;display:flex;padding:3px;border-radius:999px;background:var(--soft)}
+.themes label{position:relative;display:flex;cursor:pointer}
+.themes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.themes span{min-width:58px;text-align:center;padding:4px 7px;font-size:12px;color:var(--muted);border-radius:999px}
+.themes input:checked+span{background:var(--card);box-shadow:var(--lift);color:var(--text);font-weight:600}
+.themes input:focus-visible+span{outline:2px solid var(--focus)}
+footer{font-size:12px;color:var(--muted);margin:12px 3px 0}
+button{font-weight:600;padding:7px 21px;background:var(--solid);color:var(--on-solid)}
+button:hover{background:var(--solid);filter:brightness(.9)}
+#loginItems{font-size:12px;padding:4px 8px;flex:none}
 #notice{overflow-wrap:anywhere}
+#updateNote{display:block;color:var(--muted);font-size:11px;line-height:1.4;margin-top:2px}
+#updateOption{padding:6px 0}
 #done{flex-shrink:0}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
 <section>
+<div class="row appearance">
+  <span id="appearanceLabel" data-en="Appearance">外観</span>
+  <div class="themes" role="radiogroup" aria-labelledby="appearanceLabel">
+    <label><input type="radio" name="appearance" value="auto" checked><span data-en="Auto">自動</span></label>
+    <label><input type="radio" name="appearance" value="light"><span data-en="Light">ライト</span></label>
+    <label><input type="radio" name="appearance" value="dark"><span data-en="Dark">ダーク</span></label>
+  </div>
+</div>
 <label><span data-en="Language">言語</span><select id="language"><option value="ja">日本語</option><option value="en">English</option></select></label>
 <label><span data-en="Open Poppo at login">ログイン時に Poppo を起動</span><input id="atLogin" type="checkbox" disabled></label>
+<label id="updateOption"><span><span data-en="Update Poppo automatically">Poppo を自動更新</span><small id="updateNote" role="status"></small></span><input id="autoUpdate" type="checkbox" disabled></label>
 <label><span data-en="Focus & Flow tick">集中・Flow の秒針音</span><span class="row"><input id="volume" type="range" min="0" max="100"><output id="level" for="volume"></output></span></label>
 <label><span data-en="Break tick">休憩中の秒針音</span><span class="row"><input id="break_volume" type="range" min="0" max="100"><output id="break_level" for="break_volume"></output></span></label>
 </section>
@@ -56,7 +76,22 @@ const send=(kind,data={})=>window.ipc.postMessage(JSON.stringify({kind,...data})
 const act=(op,data)=>send('timer',{action:{op,...data}});
 let config,sessions=[];
 let loginState,loginError;
+let updateState='unavailable';
 const tr=(ja,en)=>config.language==='en'?en:ja;
+function renderUpdates(){
+  if(!config)return;
+  const box=$('autoUpdate');
+  box.disabled=updateState==='unavailable';
+  box.checked=updateState==='on'||updateState==='pending';
+  $('updateNote').textContent=box.disabled?tr('配布版の Poppo.app で利用できます。','Available in the distributed Poppo.app.'):
+    updateState==='onquit'?tr('取得済みの更新は次回終了時に適用されます。','The staged update installs when you quit.'):
+    updateState==='pending'?tr('更新の準備ができました。待機中に画面を閉じると再起動します。','Update ready. Close Poppo windows to restart when idle.'):
+    tr('毎日確認し、タイマーの待機中に再起動します。','Check daily and restart when the timer is idle.');
+}
+$('autoUpdate').onchange=()=>{
+  $('autoUpdate').disabled=true;
+  send('updates',{enabled:$('autoUpdate').checked});
+};
 function renderLogin(){
   if(!config)return;
   const box=$('atLogin'),approval=loginState==='approval';
@@ -106,6 +141,11 @@ for (const [id,output] of [['volume','level'],['break_volume','break_level']]){
   input.onchange=()=>act('sound',{volume:Number(input.value),breaks:id==='break_volume'});
 }
 window.receive=data=>{
+  if(data.appearance){
+    for(const choice of document.querySelectorAll('input[name=appearance]'))choice.checked=choice.value===data.appearance;
+    return;
+  }
+  if(data.updates){updateState=data.updates;renderUpdates();return}
   if(data.login){loginState=data.login;loginError=data.loginError;renderLogin();return}
   if(data.error){$('notice').textContent=data.error;return}
   if(data.sessions){sessions=data.sessions;if(config)scopes();return}
@@ -114,6 +154,7 @@ window.receive=data=>{
   config=data;
   if(langChanged)localize();
   renderLogin();
+  renderUpdates();
   if(langChanged||scopeChanged)scopes();
   $('language').value=config.language;
   $('auto_focus').checked=config.auto_focus;
@@ -131,6 +172,9 @@ window.receive=data=>{
   }
   for(const el of document.querySelectorAll('select[data-key]')) el.value=config[el.dataset.key];
 };
+for(const choice of document.querySelectorAll('input[name=appearance]')){
+  choice.onchange=()=>send('appearance',{value:choice.value});
+}
 $('language').onchange=()=>act('language',{language:$('language').value});
 for(const id of ['auto_focus','auto_start','stop_if_idle'])$(id).onchange=()=>act('settings',{[id]:$(id).checked});
 $('scope').onchange=()=>act('track',{scope:$('scope').value});

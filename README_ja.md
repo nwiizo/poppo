@@ -4,13 +4,15 @@
 
 **Mac のメニューバーで、集中時間と AI エージェントの稼働を一緒に記録するポモドーロタイマー。**
 
-右クリックですぐに25分の集中を始められる。時間を決めずに作業するときは Flow を選ぶ。[Rex](https://www.superlogical.com/rex) と連携すると、どのペインで何件のエージェントが同時に動き、どれが確認を待っているか分かる。タスク名の入力は不要。タイマーは Rex がなくても使える。
+メニューバーの鳥を右クリックすると、25分の集中が始まる。時間を決めずに作業するときは Flow を選ぶ。[Rex](https://www.superlogical.com/rex) と連携し、設定の「エージェントの起動・稼働で集中を開始」をオンにすると、エージェントの起動や作業開始に合わせて計測が始まる。ペイン名と稼働時間は自動で記録する。タイマーは Rex がなくても使える。
 
-<img src="docs/images/timer.png" width="320" alt="Flow の時計の下に、再開時に完了した1件と要確認の1件を表示"> <img src="docs/images/rex.png" width="320" alt="Rex タブに完了、承認待ち、稼働中のペインを表示">
+<img src="docs/images/timer.png" width="320" alt="ライトモードの集中タイマー。残り20分14秒で、エージェントが3件稼働中。"> <img src="docs/images/rex.png" width="320" alt="ダークモードのRexタブ。Codex、Claude Code、Gemini CLIの作業名と稼働時間がペインごとに並ぶ。">
+
+*Poppo v0.1.2 の画面。作業内容はサンプルです。* 「Rex」で各エージェントの作業名を押すと、そのペインに移動できる。作業が重なった時間は「記録」の[ロードマップ](#ロードマップ)で振り返れる。
 
 ## インストール
 
-macOS 12 以降向け。Apple Silicon と Intel Mac に対応。アプリと CLI は同じ配布物に入っている。Rust のインストールは不要。
+Poppo は無料のオープンソースソフトウェアで、macOS 12 以降の Apple Silicon と Intel Mac に対応している。アプリ、CLI、任意で使える Codex スキルを同梱。Rust のインストールは不要。**v0.1.2 は Apple の公証を受けていない**ため、初回起動時に macOS がアプリを止めることがある。
 
 ### Homebrew でアプリと CLI を入れる
 
@@ -23,7 +25,7 @@ Homebrew がアプリ内の実行ファイルに `poppo` コマンドのリン�
 
 ### 初回起動
 
-**アプリと CLI は同じ実行ファイルを使う。** 配布版はアドホック署名で、Apple の公証を受けていない。Homebrew でインストールに成功しても、macOS が両方の起動を止めることがある。アプリが開かない場合や、CLI に `killed` と表示された場合は、[配布元と ZIP の SHA-256](https://github.com/nwiizo/poppo/releases/latest) を確認し、[Apple の案内](https://support.apple.com/ja-jp/guide/mac-help/mh40616/mac)を参照。入手したアプリを信頼できる場合に限り、「システム設定 → プライバシーとセキュリティ」で Poppo の起動を許可する。
+**CLI より先に Poppo.app を開く。** アプリと CLI は同じ実行ファイルを使う。今回の配布版はアドホック署名のため、Homebrew でインストールに成功しても、macOS が両方の起動を止めることがある。アプリが開かない場合や、CLI に `killed` と表示された場合は、[配布元と ZIP の SHA-256](https://github.com/nwiizo/poppo/releases/latest) を確認し、[Apple の案内](https://support.apple.com/ja-jp/guide/mac-help/mh40616/mac)を参照。入手したアプリを信頼できる場合に限り、「システム設定 → プライバシーとセキュリティ」で Poppo の起動を許可する。
 
 メニューバーに鳥が表示されたら、ターミナルで次のコマンドを実行する。旧版も入っている場合は、`command -v poppo` が Homebrew の `$(brew --prefix)/bin/poppo` を指すか確認する。
 
@@ -47,7 +49,7 @@ ln -s /Applications/Poppo.app/Contents/MacOS/poppo "$HOME/.local/bin/poppo"
 
 ### Mac にログインしたら自動で起動する
 
-macOS 13 以降では、歯車から「ログイン時に Poppo を起動」をオンにする。初期状態では登録しない。macOS の許可が必要なときは「ログイン項目を開く」から設定できる。macOS 12 ではシステム環境設定の「ユーザとグループ」で Poppo をログイン項目に追加する。
+macOS 13 以降では、設定で「ログイン時に Poppo を起動」をオンにする。初期状態では登録しない。macOS の許可が必要なときは「ログイン項目を開く」から設定できる。macOS 12 ではシステム環境設定の「ユーザとグループ」で Poppo をログイン項目に追加する。
 
 ```sh
 poppo login       # 現在の登録状態
@@ -59,7 +61,11 @@ poppo login off   # 自動起動を解除
 
 ### 更新とアンインストール
 
-Poppo を終了してから、Homebrew で入れた場合は `brew upgrade --cask nwiizo/tap/poppo` で更新する。ZIP 版はアプリを新しいものと入れ替える。
+設定で「Poppo を自動更新」をオンにすると、Poppo の起動中に1日1回 GitHub Releases を確認する。初期値はオフ。この設定は macOS に保存する。[Sparkle](https://sparkle-project.org/documentation/) が更新情報と ZIP の署名を検証し、アプリとリンク先の CLI を一緒に更新する。
+
+更新の準備ができても、集中・Flow・レビュー・休憩・一時停止中は再起動しない。タイマーが待機中で、パネルと設定画面を閉じた状態が15秒続くと再起動する。すでに準備が済んだ更新は、自動更新をオフにしてもアプリ終了時に適用される。macOS が許可を求める場合がある。
+
+v0.1.1 以前を使っている場合は、自動更新に対応した版に一度手動で更新する。Poppo を終了してから、Homebrew 版は `brew upgrade --cask --greedy-auto-updates nwiizo/tap/poppo` を実行する。ZIP 版はアプリを新しいものと入れ替える。
 
 同じ Mac、同じユーザー、同じ保存先なら、過去の履歴と一時停止中のタイマーをそのまま引き継ぐ。更新後は「記録」で以前に使った日を選ぶか、`poppo report --date YYYY-MM-DD --json` でその日の記録を確認できる。
 
@@ -90,7 +96,7 @@ Poppo を終了してから、Homebrew で入れた場合は `brew upgrade --cas
 | 完走にする / Mark complete | 集中、Flow、レビューを実測時間で保存し、完走を1回加算して休憩を開始 |
 | Rex | 集中・Flow 中は稼働中の全件を表示。「報告を見る」で確認待ちや完了を表示。名前から対象のペインへ移動 |
 | レビュー開始 | 待機中に Rex の一覧からレビューを開始。画面を切り替えずに残り時間を確認 |
-| 歯車または小窓で ⌘, | 別ウィンドウで設定。変更は自動保存 |
+| 小窓の右上の設定ボタンまたは <kbd>⌘</kbd> + <kbd>,</kbd> | 別ウィンドウで設定。変更は自動保存 |
 | Esc・他のウィンドウへ移動 | 表示中の小窓や設定を閉じる。計測は継続 |
 | 記録 / History | 計測中と本日終了分を新しい順に表示。日付を選ぶと、その日に終了した記録を表示 |
 | Markdown をコピー / Copy Markdown | 表示中の日の記録をまとめてコピー。各回の「コピー」では、その計測だけをコピー |
@@ -102,6 +108,10 @@ Poppo を終了してから、Homebrew で入れた場合は `brew upgrade --cas
 自動開始は設定の「休憩後に集中を自動開始」で切り替える。休憩の途中で「終了して保存」を押すと、合図は鳴らず待機に戻る。右クリックで一時停止した休憩は、小窓の「再開」かもう一度右クリックで続けられる。Mac のスリープやアプリの終了中に休憩が終わった場合、次に Poppo が状態を確認した時点から集中を1回だけ開始する。
 
 設定で日本語・英語、各時間、長い休憩の間隔、Rex の記録範囲を変更できる。秒針音は集中・Flow 用と休憩用の2系統で、各音量を0にすると消音。一時停止中とレビュー中は鳴らない。設定した分数は次の計測から適用される。
+
+### 外観を切り替える
+
+v0.1.2 では、設定の「外観」で「自動」「ライト」「ダーク」を選べる。初期値の「自動」は macOS の外観に合わせて切り替わる。変更は小窓と設定画面の両方にすぐ反映され、この Mac に保存される。計測中の残り時間や過去の記録は変わらない。
 
 ### Rex でエージェントが作業を始めたら集中を開始する
 
@@ -144,13 +154,15 @@ Rex の `process_changed` から Codex、Claude Code、Gemini CLI、OpenCode、C
 
 ### ロードマップ
 
-![一時停止を空白で示し、3件のエージェントの稼働時間を比較できるロードマップ](docs/images/history.png)
+<img src="docs/images/history.png" width="644" alt="10分5秒の集中のうち、Codexは10分5秒、Claude Codeは3分55秒、Gemini CLIは1分50秒稼働した。">
+
+この例の「最大 3 件」は、3件すべてが同時に動いた時間帯があるという意味。「並列 04:50」は、2件以上が同時に動いた時間が合計4分50秒だったことを示す。
 
 「記録」を開くと小窓が広がり、直近の集中・Flow を拡大して表示する。上部の日付と開始時刻で計測を選べる。ロードマップの「今日」または「全日」でその日全体に切り替える。過去の日付から戻るには、日付の隣の「今日」を押す。
 
 横軸は時刻。最上段はタイマーが進んでいた区間で、一時停止中は空白になる。各回の「一時停止」を開くと、中断の合計と個々の時間帯が分かる。エージェントの行では Working だった区間を青、稼働中の区間を緑と「● 稼働中」で示す。右端はその行の実測時間の合計。開始時刻しか残っていない記録は点と「時刻のみ」で示し、計測できた区間と混在する場合は合計に「≥」を付ける。
 
-見出しの「最大」は選んだ回の最大同時稼働数、「並列」は2件以上が同時に動いていた時間。「詳細」でその回の先頭に、棒を押すと該当する稼働記録に移動する。
+「詳細」を押すとその回の先頭に、棒を押すと該当する稼働記録に移動する。
 
 各回には開始のきっかけを表示する。Rex から自動で始まった回は「Rex で起動」「Working を検出」と、取得できたセッション名、ペイン名、ID 末尾で作業を見分けられる。「2件・4区間」は、2件のエージェントが合わせて4区間稼働したという意味。セッション、ペイン、子レコード、アプリが同じなら、何度再開しても1件と数える。
 
@@ -287,6 +299,7 @@ flowchart TB
 [ユーザーストーリー15本](USER_STORIES.md) に、Rex のイベントで確かめた動作と、検証をもとに追加した7つの機能をまとめた。
 
 ソースからビルドする場合は、macOS、Rust 1.92 以上、Xcode Command Line Tools、ImageMagick 7 を使う。
+初回のアプリビルドでは、指定バージョンの Sparkle を取得し、SHA-256 を検証してから展開する。配布時は[リリース用スキル](.agents/skills/poppo-release/SKILL.md)と[署名・公証・配布の手順](macos/UPDATES.md)を参照。ローカルの ZIP は `sh macos/sparkle.sh inspect` で配布用の鍵を使わずに検査できる。
 
 ```sh
 git clone https://github.com/nwiizo/poppo.git
@@ -297,6 +310,16 @@ cargo fmt --all --check
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-targets
 ```
+
+自動更新の再起動条件を検証する場合は、Quint と Earnest を使う。[モデル](quint/verification.qnt)で待機時間が15秒に達する境界、パネルを一瞬開く操作、確認が途切れる場合を検査する。最後のコマンドでは、この3例を Rust で再生して結果を照合する。通常のビルドには不要。
+
+```sh
+quint typecheck quint/verification.qnt
+earnest verify --no-cache quint/verification.qnt
+cargo test --locked --bin poppo replay_quint -- --ignored
+```
+
+記録の表示が遅いときは、記録がある日を選び、`poppo report --date YYYY-MM-DD --json` の出力をリポジトリの外に保存する。`POPPO_TEST_REPORT=/path/to/report.json cargo test --locked --test reload` で、日付の切り替え、以前の記録の追加、タイマーの更新を WebKit で各5回計測できる。出力にはペインのタイトルなどが含まれるため、外部に共有せず、確認後に削除する。
 
 両アーキテクチャ向けの配布物は `target/Poppo-macOS-universal.zip` と同名の `.sha256` ファイルに書き出す。
 

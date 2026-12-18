@@ -29,21 +29,21 @@
         "sources": [
           {
             "path": "src/main.rs",
-            "start_line": 101,
-            "end_line": 111,
-            "sha256": "2ceea1eb19deb076b6c6c21d401faa1c579879eb5d2f0227fd5a2b6ec8db976e"
+            "start_line": 103,
+            "end_line": 113,
+            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
           },
           {
             "path": "src/timer.rs",
             "start_line": 198,
             "end_line": 240,
-            "sha256": "694828f552c72dae7220df14a472f3a88b7e923cf155049c3f712209912fc0fc"
+            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
           },
           {
             "path": "src/timer.rs",
             "start_line": 907,
             "end_line": 935,
-            "sha256": "694828f552c72dae7220df14a472f3a88b7e923cf155049c3f712209912fc0fc"
+            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
           }
         ]
       }
@@ -58,15 +58,15 @@
         "sources": [
           {
             "path": "src/main.rs",
-            "start_line": 246,
-            "end_line": 296,
-            "sha256": "2ceea1eb19deb076b6c6c21d401faa1c579879eb5d2f0227fd5a2b6ec8db976e"
+            "start_line": 248,
+            "end_line": 298,
+            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
           },
           {
             "path": "src/timer.rs",
-            "start_line": 972,
+            "start_line": 971,
             "end_line": 1004,
-            "sha256": "694828f552c72dae7220df14a472f3a88b7e923cf155049c3f712209912fc0fc"
+            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
           },
           {
             "path": "src/timer/timeline.rs",
@@ -76,15 +76,15 @@
           },
           {
             "path": "src/main.rs",
-            "start_line": 185,
-            "end_line": 209,
-            "sha256": "2ceea1eb19deb076b6c6c21d401faa1c579879eb5d2f0227fd5a2b6ec8db976e"
+            "start_line": 189,
+            "end_line": 211,
+            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
           },
           {
             "path": "src/controls.rs",
-            "start_line": 61,
+            "start_line": 62,
             "end_line": 74,
-            "sha256": "251bc00b6d1aad48ad54f8577f450db6941dc2a747833427651d85616caf1077"
+            "sha256": "d167202627ce127da8ca3f5a1fa0c99cf288e3aca2c34747c465f97cfbfa0d14"
           }
         ]
       }
@@ -147,27 +147,45 @@
         "sources": [
           {
             "path": "src/main.rs",
-            "start_line": 101,
-            "end_line": 111,
-            "sha256": "2ceea1eb19deb076b6c6c21d401faa1c579879eb5d2f0227fd5a2b6ec8db976e"
+            "start_line": 103,
+            "end_line": 113,
+            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
           },
           {
             "path": "src/app.rs",
-            "start_line": 180,
-            "end_line": 198,
-            "sha256": "9237eaec18621585af2c3ced0d3120095c5901b431730f802ef4dafadcc37b0a"
+            "start_line": 203,
+            "end_line": 217,
+            "sha256": "5cd8792be8936fc5fa79be5536da4ec093d982f50f97b6a90e4db70737ec4ff5"
           },
           {
             "path": "src/main.rs",
-            "start_line": 185,
-            "end_line": 209,
-            "sha256": "2ceea1eb19deb076b6c6c21d401faa1c579879eb5d2f0227fd5a2b6ec8db976e"
+            "start_line": 189,
+            "end_line": 211,
+            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
           },
           {
             "path": "src/app.rs",
-            "start_line": 256,
-            "end_line": 274,
-            "sha256": "9237eaec18621585af2c3ced0d3120095c5901b431730f802ef4dafadcc37b0a"
+            "start_line": 262,
+            "end_line": 280,
+            "sha256": "5cd8792be8936fc5fa79be5536da4ec093d982f50f97b6a90e4db70737ec4ff5"
+          },
+          {
+            "path": "src/app.rs",
+            "start_line": 395,
+            "end_line": 421,
+            "sha256": "5cd8792be8936fc5fa79be5536da4ec093d982f50f97b6a90e4db70737ec4ff5"
+          },
+          {
+            "path": "src/updates.rs",
+            "start_line": 68,
+            "end_line": 81,
+            "sha256": "90f9f41077531b642466663c61d565a4da1276fa4da833ab6f3b5b242afe017f"
+          },
+          {
+            "path": "src/updates.rs",
+            "start_line": 162,
+            "end_line": 173,
+            "sha256": "90f9f41077531b642466663c61d565a4da1276fa4da833ab6f3b5b242afe017f"
           }
         ]
       }
@@ -186,19 +204,19 @@
             "path": "src/timer.rs",
             "start_line": 539,
             "end_line": 552,
-            "sha256": "694828f552c72dae7220df14a472f3a88b7e923cf155049c3f712209912fc0fc"
+            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
           },
           {
             "path": "src/store.rs",
-            "start_line": 20,
-            "end_line": 44,
-            "sha256": "95818fcbc89deff4f5364fe934215528a908cb77c84163035d63ea0f33b28c1e"
+            "start_line": 25,
+            "end_line": 53,
+            "sha256": "8a4167b6fe0f43fd6bc0acd5babcac45379293d067047851c250e03cc05cf202"
           },
           {
             "path": "src/store.rs",
-            "start_line": 157,
-            "end_line": 184,
-            "sha256": "95818fcbc89deff4f5364fe934215528a908cb77c84163035d63ea0f33b28c1e"
+            "start_line": 177,
+            "end_line": 210,
+            "sha256": "8a4167b6fe0f43fd6bc0acd5babcac45379293d067047851c250e03cc05cf202"
           }
         ]
       }
@@ -235,27 +253,27 @@
         "sources": [
           {
             "path": "src/main.rs",
-            "start_line": 101,
-            "end_line": 111,
-            "sha256": "2ceea1eb19deb076b6c6c21d401faa1c579879eb5d2f0227fd5a2b6ec8db976e"
+            "start_line": 103,
+            "end_line": 113,
+            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
           },
           {
             "path": "src/main.rs",
-            "start_line": 185,
-            "end_line": 209,
-            "sha256": "2ceea1eb19deb076b6c6c21d401faa1c579879eb5d2f0227fd5a2b6ec8db976e"
+            "start_line": 189,
+            "end_line": 211,
+            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
           },
           {
             "path": "src/app.rs",
-            "start_line": 180,
-            "end_line": 198,
-            "sha256": "9237eaec18621585af2c3ced0d3120095c5901b431730f802ef4dafadcc37b0a"
+            "start_line": 203,
+            "end_line": 217,
+            "sha256": "5cd8792be8936fc5fa79be5536da4ec093d982f50f97b6a90e4db70737ec4ff5"
           },
           {
             "path": "src/controls.rs",
-            "start_line": 61,
+            "start_line": 62,
             "end_line": 74,
-            "sha256": "251bc00b6d1aad48ad54f8577f450db6941dc2a747833427651d85616caf1077"
+            "sha256": "d167202627ce127da8ca3f5a1fa0c99cf288e3aca2c34747c465f97cfbfa0d14"
           }
         ]
       }
@@ -271,15 +289,15 @@
         "sources": [
           {
             "path": "src/controls.rs",
-            "start_line": 86,
+            "start_line": 87,
             "end_line": 95,
-            "sha256": "251bc00b6d1aad48ad54f8577f450db6941dc2a747833427651d85616caf1077"
+            "sha256": "d167202627ce127da8ca3f5a1fa0c99cf288e3aca2c34747c465f97cfbfa0d14"
           },
           {
             "path": "src/controls.rs",
-            "start_line": 137,
-            "end_line": 146,
-            "sha256": "251bc00b6d1aad48ad54f8577f450db6941dc2a747833427651d85616caf1077"
+            "start_line": 145,
+            "end_line": 154,
+            "sha256": "d167202627ce127da8ca3f5a1fa0c99cf288e3aca2c34747c465f97cfbfa0d14"
           },
           {
             "path": "src/rex/stream.rs",
@@ -343,39 +361,45 @@
         "sources": [
           {
             "path": "src/store.rs",
-            "start_line": 120,
-            "end_line": 141,
-            "sha256": "95818fcbc89deff4f5364fe934215528a908cb77c84163035d63ea0f33b28c1e"
+            "start_line": 129,
+            "end_line": 150,
+            "sha256": "8a4167b6fe0f43fd6bc0acd5babcac45379293d067047851c250e03cc05cf202"
+          },
+          {
+            "path": "src/store/menu.rs",
+            "start_line": 40,
+            "end_line": 81,
+            "sha256": "5c6fda2726b50fe0bef83f194f26d67bb28119f9535dc4665fbf633d76e3733e"
           },
           {
             "path": "src/store.rs",
-            "start_line": 157,
-            "end_line": 184,
-            "sha256": "95818fcbc89deff4f5364fe934215528a908cb77c84163035d63ea0f33b28c1e"
+            "start_line": 177,
+            "end_line": 210,
+            "sha256": "8a4167b6fe0f43fd6bc0acd5babcac45379293d067047851c250e03cc05cf202"
           },
           {
             "path": "src/store.rs",
-            "start_line": 104,
-            "end_line": 118,
-            "sha256": "95818fcbc89deff4f5364fe934215528a908cb77c84163035d63ea0f33b28c1e"
+            "start_line": 113,
+            "end_line": 127,
+            "sha256": "8a4167b6fe0f43fd6bc0acd5babcac45379293d067047851c250e03cc05cf202"
           },
           {
             "path": "src/timer.rs",
-            "start_line": 600,
+            "start_line": 601,
             "end_line": 618,
-            "sha256": "694828f552c72dae7220df14a472f3a88b7e923cf155049c3f712209912fc0fc"
+            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
           },
           {
             "path": "src/timer.rs",
             "start_line": 907,
             "end_line": 935,
-            "sha256": "694828f552c72dae7220df14a472f3a88b7e923cf155049c3f712209912fc0fc"
+            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
           },
           {
             "path": "src/timer.rs",
             "start_line": 198,
             "end_line": 240,
-            "sha256": "694828f552c72dae7220df14a472f3a88b7e923cf155049c3f712209912fc0fc"
+            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
           }
         ]
       }
@@ -391,9 +415,9 @@
         "sources": [
           {
             "path": "src/app.rs",
-            "start_line": 339,
-            "end_line": 349,
-            "sha256": "9237eaec18621585af2c3ced0d3120095c5901b431730f802ef4dafadcc37b0a"
+            "start_line": 350,
+            "end_line": 364,
+            "sha256": "5cd8792be8936fc5fa79be5536da4ec093d982f50f97b6a90e4db70737ec4ff5"
           },
           {
             "path": "src/diagnostics.rs",
@@ -448,6 +472,8 @@
       "notes": [
         "Before updating, check poppo status and note a day with a saved session. Quit Poppo, replace the app and reopen it. Compare the timer and run poppo report --date YYYY-MM-DD for that day. If history looks empty, check the macOS account and POPPO_HOME before starting another session.",
         "The CLI link points to the executable inside Poppo.app. A timer command and the menu bar both lock poppo.lock before changing state and replace state.json after writing it. The default directory is ~/Library/Application Support/Poppo. A nonempty POPPO_HOME selects another directory.",
+        "When you browse earlier sessions, the panel uses its in-memory copy of the history. The menu bar checks for changes every second. After a file change or a timer deadline, it reads the latest state under the same lock as the CLI.",
+        "With automatic updates enabled, Poppo waits to restart until it has observed 15 seconds without a timer or open window. Pausing a timer keeps it in place. A gap longer than two seconds between observations restarts the wait.",
         "Only the running app subscribes to Rex events. A CLI command can request a scan. macOS manages the separate option to open Poppo at login on macOS 13 or later.",
         "The diagnostic log in ~/Library/Logs/Poppo contains timestamps, versions and event names. Rotation keeps one previous log. Session history stays in state.json."
       ]

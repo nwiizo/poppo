@@ -1,0 +1,4 @@
+interface:
+  display_name: "Poppo Release"
+  short_description: "Prepare and verify a macOS release of Poppo"
+  default_prompt: "Use $poppo-release to check the next Poppo release and report any blockers."

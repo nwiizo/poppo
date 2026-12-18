@@ -2,15 +2,17 @@
 
 English · [日本語](README_ja.md)
 
-**A macOS menu bar timer that tracks your focus time and shows which AI agents worked alongside you.**
+**A Pomodoro timer for the macOS menu bar that shows when your AI agents were working.**
 
-Right-click the bird to start a 25-minute session. Pick Flow to count up without a deadline. With [Rex](https://www.superlogical.com/rex), Poppo records working panes automatically, shows how many agents are running in parallel, and tells you which ones need input when you return. The timer also works on its own.
+Right-click the bird to start a 25-minute session, or choose Flow to count up. If you use [Rex](https://www.superlogical.com/rex), [turn on auto-start](#automate-focus) to start the timer when an agent launches or begins work. Poppo records the pane names and working times for you. The timer also works without Rex.
 
-<img src="docs/images/timer-en.png" width="320" alt="A Flow timer with one active agent and a summary of changes during a pause"> <img src="docs/images/rex-en.png" width="320" alt="Claude Code finished a review, Gemini CLI needs approval and Codex is indexing search">
+<img src="docs/images/timer-en.png" width="320" alt="Light mode. The Focus timer has 20:14 left and three agents are active."> <img src="docs/images/rex-en.png" width="320" alt="Dark mode. The Rex tab shows how long Codex, Claude Code and Gemini CLI have been working in each pane.">
+
+*Poppo v0.1.2 with sample activity.* Open **Rex** to see what each agent is doing. Click a name to jump to its pane, or open [History](#see-what-your-agents-did) to see when their work overlapped.
 
 ## Install
 
-The same package includes the app, the `poppo` CLI and an optional Codex skill. It runs on Apple silicon and Intel Macs targeting macOS 12 or later. No Rust toolchain is needed.
+Poppo is free and open source. The universal download includes the app, the `poppo` CLI and an optional Codex skill for Apple silicon and Intel Macs running macOS 12 or later. No Rust toolchain is needed. **Apple has not notarized v0.1.2.** See [First launch](#first-launch) before opening the app.
 
 ### Install the app and CLI with Homebrew
 
@@ -23,7 +25,7 @@ Homebrew links `poppo` to the executable inside the app. If you use a custom Hom
 
 ### First launch
 
-**The app and CLI share one executable.** This release is ad hoc signed and has no Apple notarization. macOS may block both even after Homebrew reports a successful install. If the app won't open or the shell reports `killed`, verify the [release and its SHA-256 checksum](https://github.com/nwiizo/poppo/releases/latest) and review [Apple’s guidance](https://support.apple.com/guide/mac-help/mh40616/mac). Only approve Poppo in **System Settings → Privacy & Security** if you trust the download.
+**Open Poppo.app before running the CLI.** The app and CLI share one executable. This release is ad hoc signed, so macOS may block both even after Homebrew finishes installing. If the app won't open or the shell reports `killed`, check the [release and its SHA-256 checksum](https://github.com/nwiizo/poppo/releases/latest) and review [Apple’s guidance](https://support.apple.com/guide/mac-help/mh40616/mac). Only approve Poppo in **System Settings → Privacy & Security** if you trust the download.
 
 Once the bird appears in the menu bar, check the CLI. If you have multiple copies, `command -v poppo` should point to `$(brew --prefix)/bin/poppo` for Homebrew.
 
@@ -32,7 +34,7 @@ poppo --version
 poppo status
 ```
 
-Poppo defaults to Japanese. Click the bird, open the gear menu and choose **English** under **言語**. You can also run `poppo language en`.
+Poppo defaults to Japanese. Click the bird, then press <kbd>⌘</kbd> + <kbd>,</kbd> to open Settings. Choose **English** under **言語** or run `poppo language en`.
 
 ### Download the app
 
@@ -68,23 +70,32 @@ Opening the app at login and starting a timer when a Rex agent begins work are i
 | Mark complete | Count a completed round and start a break |
 | Click a pane name | Open the matching Rex pane, when available |
 | History | Choose a day, inspect the roadmap or copy a Markdown report |
+| Settings button at the top right or <kbd>⌘</kbd> + <kbd>,</kbd> | Open Settings in a separate window |
 | Escape or switch windows | Dismiss the panel and keep timing |
 
 Focus defaults to 25 minutes followed by a five-minute break. Every fifth completed round of the day gets a 15-minute break. A cuckoo calls once for a short break, twice for a long one and once when a break ends. Focus resumes automatically after a break unless you disable that option. Break ticking is off by default.
 
+### Appearance
+
+In v0.1.2, **Settings → Appearance** defaults to **Auto**, which follows macOS. Choose **Light** or **Dark** to keep Poppo in one mode. The panel and Settings change together. Poppo remembers your choice on this Mac without changing the timer or history.
+
 ## See what your agents did
 
-![The History roadmap shows three agents working in parallel, with 4 minutes and 50 seconds of overlap.](docs/images/history-en.png)
+<img src="docs/images/history-en.png" width="644" alt="History shows a 10:05 Focus session. Codex worked for 10:05, Claude Code for 03:55 and Gemini CLI for 01:50.">
+
+In this session, **Peak 3** means all three agents were active together at one point. **Overlap 04:50** means that at least two agents worked at the same time for 4 minutes and 50 seconds.
 
 Poppo checks Rex when Focus or Flow starts, including panes already reporting Working. It listens for changes while the menu bar app is running. The badge shows the current count. A plus sign indicates an incomplete count. The remote count is part of the total.
 
 - **At resume** compares the agents active at pause with their latest reports. Click the summary to see finished work, pending input and unconfirmed reports. A job that ended and restarted during the pause may look unchanged.
-- **Roadmap** separates your elapsed time from each agent’s working intervals. Gaps in the timer row mark pauses. Overlap counts each second with two or more active agents once. Three agents working together for a minute produce one minute of overlap.
+- **Roadmap** separates your elapsed time from each agent’s working intervals. Gaps in the timer row mark pauses. Each second of overlap counts once, even when three or more agents are active.
 - **History** distinguishes agents from runs. It records what started the timer, waits for input or approval, and periods when a host was unreachable. Missing past observations stay unknown.
 
 In Settings, choose all sessions, one session or no tracking. All sessions includes hosts registered in Rex. Poppo does not start stopped Rex servers. Jumping between sessions requires the local Rex app and Remote Control. A remote jump also needs a connected client with a unique matching label.
 
 ### Automate focus
+
+In **Settings → Rex**, enable **Start focus on agent launch or activity**. You can also control this and the break settings from the CLI.
 
 ```sh
 poppo settings --auto-start true
@@ -151,13 +162,18 @@ Settings and session history live in `~/Library/Application Support/Poppo/state.
 
 ## Update or remove
 
-Quit Poppo before replacing it. For Homebrew, run `brew upgrade --cask nwiizo/tap/poppo`. For a manual installation, replace the app with the new download. Reopen the app and check **History** or `poppo report --date YYYY-MM-DD --json` for a day you used it. On the same Mac and user account, the new copy reads the existing history and paused timer automatically if you keep the same data directory.
+In **Settings**, turn on **Update Poppo automatically** to check GitHub Releases daily while Poppo runs. This is off by default. The preference lives in macOS app preferences, separate from your timer history. Poppo verifies the signed feed and ZIP with [Sparkle](https://sparkle-project.org/documentation/) and updates the app and its linked CLI together.
+
+After a download, Poppo waits until there is no timer and both windows have been closed for 15 seconds before restarting. A paused timer, Flow, a review or a break also keeps it waiting. Quitting the app applies an already staged update even if you have since turned off automatic checks. macOS may ask for permission.
+
+For v0.1.1 and earlier, upgrade manually once to a release that includes the switch. Quit Poppo first. For Homebrew, run `brew upgrade --cask --greedy-auto-updates nwiizo/tap/poppo`. For a manual installation, replace the app with the new download. Reopen the app and check **History** or `poppo report --date YYYY-MM-DD --json` for a day you used it. On the same Mac and user account, the new copy reads the existing history and paused timer automatically if you keep the same data directory.
 
 To uninstall, turn off **Open Poppo at login** and quit Poppo. Run `brew uninstall --cask poppo` or remove the manually installed app. Remove any links you created. Your settings and history stay in the application support directory.
 
 ## Build from source
 
 Use macOS with Rust 1.92 or newer, Xcode Command Line Tools and ImageMagick 7.
+The first app build downloads the pinned Sparkle distribution and verifies its SHA-256 before extraction. The CLI and tests can be built without that download.
 
 ```sh
 git clone https://github.com/nwiizo/poppo.git
@@ -169,12 +185,24 @@ cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-targets
 ```
 
+With Quint and Earnest installed, you can check the [automatic restart model](quint/verification.qnt). The Rust test replays the same three examples covering the 15-second boundary, a brief panel visit and missed observations. These tools are optional for normal builds.
+
+```sh
+quint typecheck quint/verification.qnt
+earnest verify --no-cache quint/verification.qnt
+cargo test --locked --bin poppo replay_quint -- --ignored
+```
+
+To reproduce a slow History view, save a nonempty day from `poppo report --date YYYY-MM-DD --json` outside the repository. Run `POPPO_TEST_REPORT=/path/to/report.json cargo test --locked --test reload`. WebKit measures five date changes, page loads and timer refreshes. The report may contain private pane titles. Keep it local and delete it after testing.
+
 To build the universal ZIP and checksum in `target/`, run the following.
 
 ```sh
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 sh macos/bundle.sh --universal
 ```
+
+Maintainers can follow the [release skill](.agents/skills/poppo-release/SKILL.md) and [macOS distribution guide](macos/UPDATES.md). Use `sh macos/sparkle.sh inspect` to check a local ZIP without signing credentials.
 
 | Variable | Purpose |
 | --- | --- |

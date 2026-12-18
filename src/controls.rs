@@ -16,6 +16,7 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 pub struct Controls {
     pub tray: TrayIcon,
     pub planned: Option<Action>,
+    last_title: Option<String>,
     ticks: [Retained<NSSound>; 2],
     cuckoo: [Retained<NSSound>; 2],
     chimes: Chimes,
@@ -95,6 +96,7 @@ impl Controls {
         Ok(Self {
             tray,
             planned: None,
+            last_title: None,
             ticks,
             cuckoo,
             chimes: Chimes::default(),
@@ -108,6 +110,11 @@ impl Controls {
     }
 
     pub fn sync(&mut self, state: &State, now: i64, expired: bool) {
+        let title = menu_title(state, now, self.planned.as_ref());
+        if self.last_title.as_ref() != Some(&title) {
+            self.tray.set_title(Some(&title));
+            self.last_title = Some(title);
+        }
         let incomplete = state
             .timer
             .as_ref()
@@ -170,11 +177,13 @@ impl Controls {
     pub fn right_click(&mut self) -> Action {
         self.planned.take().unwrap_or(Action::Toggle)
     }
+}
 
-    pub fn idle_title(&self, state: &State) -> String {
+fn menu_title(state: &State, now: i64, planned: Option<&Action>) -> String {
+    let lang = state.config.language;
+    let Some(timer) = &state.timer else {
         let focus = state.focus_minutes();
-        let lang = state.config.language;
-        let (label, minutes) = match &self.planned {
+        let (label, minutes) = match planned {
             Some(Action::Start { flow: true, .. }) => ("Flow", 0),
             Some(Action::Start { minutes, .. }) => {
                 (lang.pick("待機", "Ready"), minutes.unwrap_or(focus))
@@ -187,8 +196,24 @@ impl Controls {
             }
             _ => (lang.pick("待機", "Ready"), focus),
         };
-        format!("{label} {minutes:02}:00")
+        return format!("{label} {minutes:02}:00");
+    };
+    let label = match (timer.since_ms, timer.mode) {
+        (None, _) => lang.pick("中断", "Pause"),
+        (_, Mode::Review) => lang.pick("確認", "Review"),
+        (_, mode) => mode.label(lang),
+    };
+    let mut title = format!("{label} {}", timer.clock(now));
+    if state.scope() != "off" && timer.tracking_since(now).is_some() {
+        match timer.active(now) {
+            Some(n) if !timer.agents.unavailable_hosts.is_empty() => {
+                title.push_str(&format!(" ×{n}+"))
+            }
+            Some(n) => title.push_str(&format!(" ×{n}")),
+            None => title.push_str(" ×–"),
+        }
     }
+    title
 }
 
 fn beat_and_volume(state: &State, now: i64) -> (Option<(i64, i64)>, u8) {
@@ -211,6 +236,25 @@ fn beat_and_volume(state: &State, now: i64) -> (Option<(i64, i64)>, u8) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn title_tracks_selection_countdown_pause_and_language() {
+        let mut state = State::default();
+        state.config.scope = "off".into();
+        let planned = Action::Break {
+            minutes: Some(7),
+            long: false,
+        };
+        assert_eq!(menu_title(&state, 0, Some(&planned)), "休憩 07:00");
+        assert_eq!(menu_title(&state, 0, None), "待機 25:00");
+        state.apply(Action::Quick, 100).unwrap();
+        assert_eq!(menu_title(&state, 1100, None), "集中 24:59");
+        state.apply(Action::Pause, 2100).unwrap();
+        assert_eq!(menu_title(&state, 8100, None), "中断 24:58");
+        state.config.language = crate::timer::Lang::En;
+        assert_eq!(menu_title(&state, 9100, None), "Pause 24:58");
+    }
+
     #[test]
     fn both_break_lengths_tick_until_paused_without_tracking_rex() {
         for long in [false, true] {
