@@ -4,6 +4,7 @@ use tempfile::TempDir;
 fn app(home: &TempDir) -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_poppo"));
     cmd.env_clear()
+        .envs(std::env::vars_os().filter(|(key, _)| key == "LLVM_PROFILE_FILE"))
         .env("HOME", home.path())
         .env("REX_BIN", home.path().join("offline"));
     cmd
@@ -57,6 +58,7 @@ fn linked_cli_reads_the_same_login_status_as_its_app() {
     let status = |path: &std::path::Path| {
         ok(Command::new(path)
             .env_clear()
+            .envs(std::env::vars_os().filter(|(key, _)| key == "LLVM_PROFILE_FILE"))
             .env("HOME", home.path())
             .arg("login")
             .output()

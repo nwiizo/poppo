@@ -28,7 +28,7 @@ use crate::{
     controls::Controls,
     page::Page,
     rex, store,
-    timer::{Action, Config},
+    timer::{Action, Config, Period},
     updates::{Status as UpdateStatus, Updates},
 };
 use appearance::Appearance;
@@ -42,6 +42,15 @@ enum Message {
     Round(Value),
     Sessions(rex::Sessions),
     Reload(Page),
+}
+
+fn report_period(value: &str) -> Result<Period> {
+    if value.contains("-Q") {
+        Period::quarter(value)
+    } else {
+        Period::date(value)
+    }
+    .map_err(anyhow::Error::msg)
 }
 
 #[derive(Deserialize)]
@@ -65,6 +74,10 @@ enum Input {
         enabled: bool,
     },
     CloseSettings,
+    CopyHandoff,
+    OpenEvidence {
+        id: u64,
+    },
     Quit,
     Earlier {
         before: i64,
@@ -144,16 +157,29 @@ fn place(window: &Window, rect: Option<Rect>) {
     }
 }
 
+enum PanelOpen {
+    Reopen,
+    FromSettings,
+}
+
 fn show(window: &Window, view: &WebView, rect: Option<Rect>) {
     place(window, rect);
     window.set_visible(true);
     window.set_focus();
-    if view.evaluate_script("window.panelOpened?.()").is_err() {
-        crate::diagnostics::record("panel_open_failed");
-    }
     if view.focus().is_err() {
         crate::diagnostics::record("panel_focus_failed");
     }
+}
+
+fn show_panel(window: &Window, view: &WebView, rect: Option<Rect>, reason: PanelOpen) {
+    let script = match reason {
+        PanelOpen::Reopen => "window.panelOpened?.()",
+        PanelOpen::FromSettings => "window.panelOpened?.('settings')",
+    };
+    if view.evaluate_script(script).is_err() {
+        crate::diagnostics::record("panel_open_failed");
+    }
+    show(window, view, rect);
 }
 
 struct Preferences {
@@ -223,7 +249,7 @@ fn panel_data(snapshot: &store::Snapshot) -> Result<Value> {
     let timer = state.timer.as_ref().map(|t| {
         json!({
             "mode": t.mode, "task":t.task, "clock":t.clock(now),"started_ms":t.started_ms,"timeline":t.timeline,
-            "active":t.active(now),"remote_active":t.remote_active(now),"long":t.long_break,
+            "quiet":t.quiet,"active":t.active(now),"remote_active":t.remote_active(now),"long":t.long_break,
             "paused":t.since_ms.is_none(),"elapsed":t.elapsed(now),"limit":t.limit_ms,"agents":t.agents
         })
     });
@@ -231,7 +257,7 @@ fn panel_data(snapshot: &store::Snapshot) -> Result<Value> {
         json!({"timer":timer,"today":day,"date":crate::timer::local_date(now)?.to_string(),"now":now,"note":state.note,"more":state.history.len()>day.entries.len(),
             "selected":state.selection(),"minutes":state.focus_minutes(),
             "volume":state.sound_level(),"scope":state.scope(),"language":state.config.language,
-            "config":state.config,"ongoing":state.ongoing}),
+            "config":state.config,"ongoing":state.ongoing,"attention":state.attention.handoff()}),
     )
 }
 
@@ -390,6 +416,7 @@ pub fn launch() -> Result<()> {
         )) && let Some(updates) = &mut preferences.updates {
             updates.interrupt();
         }
+        let mut dismiss = None;
         match event {
             Event::LoopDestroyed => controls.shutdown(),
             Event::NewEvents(_) if Instant::now() >= next => {
@@ -442,12 +469,12 @@ pub fn launch() -> Result<()> {
                     WindowEvent::Focused(true) if blur.is_some_and(|(id, _)| id == window_id) => {
                         blur = None
                     }
-                    WindowEvent::CloseRequested => target.set_visible(false),
+                    WindowEvent::CloseRequested => dismiss = Some(window_id),
                     WindowEvent::KeyboardInput { event, .. }
                         if event.state == ElementState::Pressed
                             && event.logical_key == KeyboardKey::Escape =>
                     {
-                        target.set_visible(false)
+                        dismiss = Some(window_id)
                     }
                     _ => {}
                 }
@@ -466,13 +493,13 @@ pub fn launch() -> Result<()> {
             }
             Event::Reopen { .. } => {
                 deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
-                show(&window, &view, controls.tray.rect());
+                show_panel(&window, &view, controls.tray.rect(), PanelOpen::Reopen);
             }
             Event::UserEvent(Message::Right) => {
                 let action = controls.right_click();
                 let reply = refresh(&mut reader, controls, &mut preferences, Some(action));
                 if reply.is_err() {
-                    show(&window, &view, controls.tray.rect());
+                    show_panel(&window, &view, controls.tray.rect(), PanelOpen::Reopen);
                 }
                 deliver(&view, reply);
             }
@@ -481,7 +508,7 @@ pub fn launch() -> Result<()> {
                     window.set_visible(false);
                 } else {
                     deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
-                    show(&window, &view, Some(rect));
+                    show_panel(&window, &view, Some(rect), PanelOpen::Reopen);
                 }
             }
             Event::UserEvent(Message::Rex(reply)) => {
@@ -547,8 +574,8 @@ pub fn launch() -> Result<()> {
                         }
                     });
                 }
-                Ok(Input::CloseSettings) => preferences.window.set_visible(false),
-                Ok(Input::Hide) => window.set_visible(false),
+                Ok(Input::CloseSettings) => dismiss = Some(preferences.window.id()),
+                Ok(Input::Hide) => dismiss = Some(window.id()),
                 Ok(Input::Earlier { before, request }) => {
                     let reply = earlier(&reader, before, request)
                         .unwrap_or_else(|error| json!({"request":request,"error":error.to_string()}));
@@ -570,16 +597,31 @@ pub fn launch() -> Result<()> {
                     }
                 }
                 Ok(Input::Day{date})=>{
-                    let result=crate::timer::parse_date(&date).map_err(anyhow::Error::msg).and_then(|date|{
+                    let result=report_period(&date).and_then(|period|{
                         let state=reader.displayed()?;
-                        Ok(json!({"reportDate":date.to_string(),"day":state.day(date)?}))
+                        Ok(json!({"reportDate":date,"day":state.report(period)?}))
                     });
-                    deliver(&view,result);
+                    deliver(&view,Ok(result.unwrap_or_else(|error|json!({"reportDate":date,"error":error.to_string()}))));
                 }
                 Ok(Input::Copy { started_ms,date }) => {
-                    let result=date.as_deref().map(crate::timer::parse_date).transpose().map_err(anyhow::Error::msg)
+                    let result=date.as_deref().map(report_period).transpose()
                         .and_then(|date|crate::markdown::copy(started_ms,date));
                     deliver(&view,Ok(json!({"copied":result.is_ok()})));
+                }
+                Ok(Input::CopyHandoff) => {
+                    let result=reader.displayed().and_then(crate::markdown::copy_handoff);
+                    deliver(&view,Ok(json!({"copied":result.is_ok()})));
+                }
+                Ok(Input::OpenEvidence { id }) => {
+                    let result=reader.displayed().and_then(|state|{
+                        let url=state.attention.reviews.iter().find(|r|r.id==id)
+                            .and_then(|r|r.evidence.as_deref())
+                            .filter(|url|crate::timer::valid_link(url))
+                            .context("Link unavailable")?;
+                        Command::new("/usr/bin/open").arg(url).spawn()?;
+                        Ok(())
+                    });
+                    if let Err(error)=result {deliver(&view,Err(error));}
                 }
                 Ok(Input::Prepare { action }) => controls.planned = Some(action),
                 Ok(Input::Quit) => {
@@ -613,6 +655,18 @@ pub fn launch() -> Result<()> {
                 Err(e) => deliver(&view, Err(e.into())),
             },
             _ => {}
+        }
+        // Escape may arrive through both WebKit and the native window. A
+        // focus loss above dismisses silently so other apps keep focus.
+        if let Some(id) = dismiss {
+            if id == preferences.window.id() && preferences.window.is_visible() {
+                preferences.window.set_visible(false);
+                blur = None;
+                deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
+                show_panel(&window, &view, controls.tray.rect(), PanelOpen::FromSettings);
+            } else if id == window.id() {
+                window.set_visible(false);
+            }
         }
         *control = ControlFlow::WaitUntil(blur.map_or(next, |(_, at)| at.min(next)));
     })

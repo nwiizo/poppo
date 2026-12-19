@@ -127,15 +127,19 @@ impl State {
     }
 
     pub fn watched_panes(&self) -> Option<BTreeSet<(String, String)>> {
-        if self.timer.is_some() {
+        if self.timer.is_some() || self.attention.awaiting {
             return None;
         }
+        let q = &self.attention;
+        let watched = self
+            .ongoing
+            .iter()
+            .flat_map(|o| o.items.iter().map(|r| &r.work))
+            .chain(q.active.iter().map(|r| &r.work))
+            .chain(q.pending.iter().map(|r| &r.actor.work));
         Some(
-            self.ongoing
-                .as_ref()?
-                .items
-                .iter()
-                .map(|row| (row.work.session_id.clone(), row.work.block_id.clone()))
+            watched
+                .map(|w| (w.session_id.clone(), w.block_id.clone()))
                 .collect(),
         )
     }
@@ -153,17 +157,71 @@ impl State {
         // Between a completed break and the next start, only follow records
         // already known at break end. Stop as soon as they settle.
         let last = self.history.last()?;
-        let ongoing = self.ongoing.as_ref()?;
+        if self.attention.awaiting && last.mode == Mode::Break && last.completed {
+            return Some(last.ended_ms);
+        }
+        let q = &self.attention;
         (last.mode == Mode::Break
             && last.completed
-            && !ongoing.items.is_empty()
-            && !ongoing.stale(now))
+            && (!q.pending.is_empty()
+                || q.active.iter().any(|a| a.at_break)
+                || self
+                    .ongoing
+                    .as_ref()
+                    .is_some_and(|o| !o.items.is_empty() && !o.stale(now))))
         .then_some(last.ended_ms)
     }
 
-    pub fn observe(&mut self, since: i64, mut sample: Agents, source: Source, now: i64) -> bool {
+    #[cfg(test)]
+    pub fn observe(&mut self, since: i64, sample: Agents, source: Source, now: i64) -> bool {
+        self.try_observe(since, sample, source, now)
+            .expect("valid observation")
+    }
+
+    pub fn try_observe(
+        &mut self,
+        since: i64,
+        mut sample: Agents,
+        source: Source,
+        now: i64,
+    ) -> anyhow::Result<bool> {
         if self.observing_since(now) != Some(since) {
-            return false;
+            return Ok(false);
+        }
+        let on_break = self.timer.as_ref().is_some_and(|t| t.mode == Mode::Break);
+        let resuming = self.attention.awaiting
+            && !self.attention.stale(&source)
+            && sample
+                .working
+                .iter()
+                .any(|w| self.scope() == "all" || w.session_id == self.scope());
+        if resuming {
+            // Start at confirmation, never retroactively charge time spent waiting.
+            self.apply(super::Action::Quick, now)?;
+            if let Some(timer) = &mut self.timer {
+                timer.timeline = super::Timeline::started(super::OriginKind::AfterBreak);
+            }
+            sample.working = sample
+                .working
+                .into_iter()
+                .map(|mut w| {
+                    w.at_ms = now;
+                    w
+                })
+                .collect();
+        }
+        // Parallel also uses the event timestamp as the upper bound of a run.
+        #[cfg(target_os = "macos")]
+        let source = match source {
+            Source::Event(mut work) if resuming => {
+                work.at_ms = now;
+                Source::Event(work)
+            }
+            other => other,
+        };
+        self.attention.update(&sample, &source, on_break, now);
+        for (w, _) in &mut sample.reports {
+            w.at_ms = w.at_ms.max(if resuming { now } else { since });
         }
         if let Some(timer) = &self.timer
             && matches!(source, Source::Snapshot(_))
@@ -195,7 +253,7 @@ impl State {
                 }
             }
         }
-        true
+        Ok(true)
     }
 }
 
@@ -366,7 +424,7 @@ mod tests {
                 .is_none()
         );
         assert_eq!(p.overlap_ms, 9000);
-        let day = restored.today(80000).unwrap();
+        let day = restored.today(80000).unwrap().totals;
         assert_eq!((day.focus_ms, day.break_ms), (14000, 60000));
         assert!(restored.ongoing.is_none());
     }

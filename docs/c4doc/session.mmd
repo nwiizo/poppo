@@ -16,5 +16,5 @@ sequenceDiagram
     n_rex->>n_app: Report a status change
     n_app->>n_state: Update working intervals
     end
-    n_user->>n_app: Finish and save the session
+    n_user->>n_app: End early
     n_app->>n_state: Close intervals and save history

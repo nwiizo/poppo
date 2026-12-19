@@ -8,7 +8,7 @@ flowchart TB
     n_mac["macOS #91;Software system#93; — Manages login items and their approval."]:::observed
     subgraph b_poppo["Poppo [Software system]"]
     n_app["Poppo.app #91;Container#93; / Rust — Runs as a menu bar app or a CLI command."]:::observed
-    n_state["state.json #91;Container#93; / JSON — Keeps settings#44; the current timer and past sessions."]:::observed
+    n_state["state.json #91;Container#93; / JSON — Keeps settings#44; the timer#44; past sessions#44; pending requests and unreviewed work."]:::observed
     n_log["poppo.jsonl #91;Container#93; / JSON Lines — Stores rotating diagnostic events."]:::observed
     end
     n_user -->|"Controls the timer #91;Menu bar or CLI#93;"| n_app

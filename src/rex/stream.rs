@@ -85,9 +85,7 @@ impl Launches {
                 Some(work)
             })
             .max_by_key(|work| work.at_ms);
-        if state.timer.is_none()
-            && let Some(work) = latest
-        {
+        if let Some(work) = latest {
             store::agent_launched(
                 Origin {
                     kind: OriginKind::Working,
@@ -309,18 +307,10 @@ impl Subscription {
                 let Some((session, block)) = terminal(&data, &filter, &host) else {
                     continue;
                 };
-                let started = if auto_start && launches.new_agent(block) {
-                    let origin = Origin {
-                        kind: if block["name"] == "process_changed" {
-                            OriginKind::Launch
-                        } else {
-                            OriginKind::Working
-                        },
-                        session_id: session.clone(),
-                        block_id: block["block_id"].as_str().unwrap_or_default().to_owned(),
-                        ..Origin::default()
-                    };
-                    match store::agent_launched(origin, None) {
+                let started = if auto_start
+                    && let Some((origin, reported)) = launches.request(&session, block)
+                {
+                    match store::agent_launched(origin, reported) {
                         Ok(started) => started,
                         Err(_) => {
                             crate::diagnostics::record("focus_auto_start_failed");
@@ -451,12 +441,38 @@ impl Subscription {
     }
 }
 
+impl Launches {
+    fn request(&mut self, session: &str, block: &Value) -> Option<(Origin, Option<i64>)> {
+        if !self.new_agent(block) {
+            return None;
+        }
+        // A queued Working event may arrive after a manual stop. Apply the
+        // same cutoff under the state lock as a report seen on reconnect.
+        let (kind, reported) = if block["name"] == "process_changed" {
+            (OriginKind::Launch, None)
+        } else {
+            let record: Record = serde_json::from_value(block["payload"]["record"].clone()).ok()?;
+            (OriginKind::Working, record.reported_ms())
+        };
+        let origin = Origin {
+            kind,
+            session_id: session.to_owned(),
+            block_id: block["block_id"].as_str()?.to_owned(),
+            ..Origin::default()
+        };
+        Some((origin, reported))
+    }
+}
+
 impl Drop for Subscription {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
 }
+
+#[cfg(test)]
+mod scenarios;
 
 #[cfg(test)]
 mod tests {

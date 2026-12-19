@@ -14,3 +14,8 @@ entry points compatible with existing timers and saved sessions.
   the repository. Only [the user skill](skills/poppo/SKILL.md) ships in Poppo.app.
 - Preserve existing changes. Commit, push, submit to Apple, publish a release,
   update a tap or announce a release only within the user's authorized scope.
+- For changes to Rex auto-start or automatic restart, run the specification
+  checks in the README. Maintainers with a Lean-enabled rust-harness can run
+  `rust-harness check . --verify scripts/verify-specs` on macOS. Keep the
+  [models and proofs](README.md#check-the-timer-specifications) aligned with
+  the observable behavior and preserve existing [required cases](quint/required.txt).

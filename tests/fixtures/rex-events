@@ -1,0 +1,8 @@
+#!/bin/sh
+# Offline Rex CLI fixture for the Monitor test. Only events may start work.
+set -eu
+case "$3" in
+    ls) printf '%s\n' '{"sessions":[]}' ;;
+    events) printf '%s\n' "$POPPO_TEST_EVENT" ;;
+    *) exit 1 ;;
+esac

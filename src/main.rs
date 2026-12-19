@@ -19,7 +19,23 @@ mod updates;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
-use timer::{Action, Mode, format_time};
+use timer::{Action, Mode, Period, format_duration, format_time};
+
+#[derive(clap::Args)]
+struct ReportPeriod {
+    /// 終了日で集計（ローカル日付 YYYY-MM-DD、終了分のみ）
+    #[arg(long, conflicts_with_all=["started_ms","quarter"],value_parser=Period::date)]
+    date: Option<Period>,
+    /// 暦年の四半期で集計（YYYY-Q1 〜 YYYY-Q4、終了分のみ）
+    #[arg(long, conflicts_with="started_ms",value_parser=Period::quarter)]
+    quarter: Option<Period>,
+}
+
+impl ReportPeriod {
+    fn selected(&self) -> Option<Period> {
+        self.date.or(self.quarter)
+    }
+}
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -30,6 +46,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// 保存された要確認とレビュー待ちを表示
+    Handoff {
+        #[arg(long, conflicts_with = "markdown")]
+        json: bool,
+        #[arg(long)]
+        markdown: bool,
+    },
     /// 診断ログの保存先を表示
     #[cfg(target_os = "macos")]
     Logs,
@@ -49,11 +72,10 @@ enum Command {
         #[arg(long, conflicts_with = "json")]
         markdown: bool,
     },
-    /// 今日の記録を集計。Markdown には計測中の作業も含める
+    /// 日別・四半期別の記録と Rex セッションごとの稼働時間を表示
     Report {
-        /// 終了日で集計（ローカル日付 YYYY-MM-DD、終了分のみ）
-        #[arg(long,conflicts_with="started_ms",value_parser=timer::parse_date)]
-        date: Option<jiff::civil::Date>,
+        #[command(flatten)]
+        period: ReportPeriod,
         #[arg(long)]
         json: bool,
         #[arg(long, conflicts_with = "json")]
@@ -62,12 +84,11 @@ enum Command {
         #[arg(long, requires = "markdown")]
         started_ms: Option<i64>,
     },
-    /// 今日または指定した計測を Markdown としてコピー
+    /// 日別・四半期別または指定した計測を Markdown としてコピー
     #[cfg(target_os = "macos")]
     Copy {
-        /// 指定日の終了分をコピー（YYYY-MM-DD）
-        #[arg(long,conflicts_with="started_ms",value_parser=timer::parse_date)]
-        date: Option<jiff::civil::Date>,
+        #[command(flatten)]
+        period: ReportPeriod,
         #[arg(long)]
         started_ms: Option<i64>,
     },
@@ -113,8 +134,8 @@ fn main() -> Result<()> {
     };
     let settings = matches!(command, Command::Timer(Action::Settings { .. }));
     let report = matches!(command, Command::Report { .. });
-    let day_filter = match &command {
-        Command::Report { date, .. } => *date,
+    let report_period = match &command {
+        Command::Report { period, .. } => period.selected(),
         _ => None,
     };
     let json = matches!(
@@ -122,6 +143,15 @@ fn main() -> Result<()> {
         Command::Status { json: true, .. } | Command::Report { json: true, .. }
     );
     let action = match command {
+        Command::Handoff { json, .. } => {
+            let state = store::load()?.unwrap_or_default();
+            if json {
+                println!("{}", serde_json::to_string(&state.attention.handoff())?);
+            } else {
+                print!("{}", markdown::handoff(&state)?);
+            }
+            return Ok(());
+        }
         #[cfg(target_os = "macos")]
         Command::Logs => {
             println!("{}", diagnostics::path()?.display());
@@ -139,7 +169,7 @@ fn main() -> Result<()> {
         } => {
             print!(
                 "{}",
-                markdown::export(markdown::Scope::report(started_ms, day_filter))?
+                markdown::export(markdown::Scope::report(started_ms, report_period))?
             );
             return Ok(());
         }
@@ -148,7 +178,9 @@ fn main() -> Result<()> {
             return Ok(());
         }
         #[cfg(target_os = "macos")]
-        Command::Copy { started_ms, date } => return markdown::copy(started_ms, date),
+        Command::Copy { started_ms, period } => {
+            return markdown::copy(started_ms, period.selected());
+        }
         Command::Jump { session, block } => return rex::focus(&session, &block),
         Command::Sessions => {
             println!("{}", serde_json::to_string(&rex::sessions()?)?);
@@ -200,11 +232,12 @@ fn main() -> Result<()> {
     let mut snapshot = store::update(action)?;
     if (scan_at_start || snapshot.expired)
         && snapshot.state.scope() != "off"
-        && snapshot
-            .state
-            .timer
-            .as_ref()
-            .is_some_and(|t| t.tracking_since(snapshot.now).is_some())
+        && (snapshot.state.attention.awaiting
+            || snapshot
+                .state
+                .timer
+                .as_ref()
+                .is_some_and(|t| t.tracking_since(snapshot.now).is_some()))
     {
         store::scan()?;
         snapshot = store::update(None)?;
@@ -215,8 +248,8 @@ fn main() -> Result<()> {
         expired,
     } = snapshot;
     let lang = state.config.language;
-    let report_day = || match day_filter {
-        Some(date) => state.day(date),
+    let history = || match report_period {
+        Some(period) => state.report(period),
         None => state.today(now),
     };
     if settings {
@@ -225,7 +258,7 @@ fn main() -> Result<()> {
     }
     if json {
         if report {
-            println!("{}", serde_json::to_string(&report_day()?)?);
+            println!("{}", serde_json::to_string(&history()?)?);
         } else {
             println!(
                 "{}",
@@ -236,6 +269,7 @@ fn main() -> Result<()> {
                     "active":state.timer.as_ref().and_then(|t|t.active(now)),
                     "remote_active":state.timer.as_ref().and_then(|t|t.remote_active(now)),
                     "ongoing":state.ongoing,
+                    "attention":state.attention.handoff(),
                     "clock":state.timer.as_ref().map(|t|t.clock(now))
                 })
             );
@@ -246,19 +280,45 @@ fn main() -> Result<()> {
         println!("{}", lang.pick("時間になりました", "Time is up"));
     }
     if report {
-        let day = report_day()?;
+        let day = history()?;
         println!(
             "{}  {} {}  {} {}  {} {}  {} {}",
-            day_filter.map_or_else(|| lang.pick("本日", "Today").to_string(), |d| d.to_string()),
+            report_period.map_or_else(|| lang.pick("本日", "Today").to_string(), |d| d.to_string()),
             Mode::Focus.label(lang),
-            format_time(day.focus_ms),
+            format_duration(day.totals.focus_ms),
             Mode::Review.label(lang),
-            format_time(day.review_ms),
+            format_duration(day.totals.review_ms),
             Mode::Break.label(lang),
-            format_time(day.break_ms),
+            format_duration(day.totals.break_ms),
             lang.pick("完走", "Completed"),
-            day.completed
+            day.totals.completed
         );
+        for line in day.workload.lines(lang) {
+            println!("{line}");
+        }
+        if !day.sessions.is_empty() {
+            println!(
+                "{}",
+                lang.pick("Rex セッション別の稼働時間", "Active time by Rex session")
+            );
+            for session in &day.sessions {
+                println!(
+                    "  {}  {}  [{}]",
+                    session.duration(lang),
+                    session.name,
+                    session.session_id
+                );
+            }
+        }
+        if day.sessions_incomplete {
+            println!(
+                "{}",
+                lang.pick(
+                    "一部の稼働時間を取得できませんでした。",
+                    "Some activity could not be measured."
+                )
+            );
+        }
         for e in day.entries {
             println!(
                 "{}  {}  {}{}",
@@ -313,6 +373,13 @@ fn main() -> Result<()> {
             }
             println!("  Rex  {count}{}", t.agents.summary(lang));
         }
+    } else if state.attention.awaiting {
+        let message = if state.attention.incomplete {
+            lang.pick("稼働状況は未確認 · 再確認中", "Activity unknown · Retrying")
+        } else {
+            lang.pick("Rex の稼働待ち", "Waiting for Rex activity")
+        };
+        println!("Poppo  {message}");
     } else {
         println!("Poppo  {}", lang.pick("待機中", "Ready"));
     }
@@ -321,3 +388,6 @@ fn main() -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod quint;

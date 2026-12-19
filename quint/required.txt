@@ -1,0 +1,8 @@
+# These are independently required, even if an example or replay is removed.
+verification/boundaryTest
+verification/briefPanelTest
+verification/stalledTest
+rex_start/delayedTest
+rex_start/progressTest
+rex_start/pausedTest
+rex_start/breakTest

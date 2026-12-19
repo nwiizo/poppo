@@ -177,27 +177,15 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "requires the Quint CLI and Rust evaluator"]
+    #[ignore = "requires Quint, its Rust evaluator and Lean 4"]
     fn replay_quint_idle_observations() {
-        let temp = tempfile::tempdir().unwrap();
-        let result = std::process::Command::new("quint")
-            .args(["test", "--backend=rust", "--out-itf={test}.json"])
-            .arg(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/quint/verification.qnt"
-            ))
-            .current_dir(temp.path())
-            .status()
-            .unwrap();
-        assert!(result.success());
-        for case in ["boundaryTest", "briefPanelTest", "stalledTest"] {
-            let data = std::fs::read(temp.path().join(format!("{case}.json"))).unwrap();
-            let trace: serde_json::Value = serde_json::from_slice(&data).unwrap();
-            let steps = trace["states"].as_array().unwrap();
-            assert!(steps.len() > 1);
+        let cases = ["boundaryTest", "briefPanelTest", "stalledTest"];
+        crate::quint::replay("verification", &cases, |case, steps| {
             let mut wait = Idle::default();
             let mut now = Instant::now();
-            for step in &steps[1..] {
+            let mut inputs = Vec::new();
+            let mut results = Vec::new();
+            for step in steps {
                 let seconds = |field: &str| {
                     step[field]["#bigint"]
                         .as_str()
@@ -205,15 +193,28 @@ mod tests {
                         .parse::<u64>()
                         .unwrap()
                 };
-                now += Duration::from_secs(seconds("gap"));
-                let ready = wait.ready(now, step["idle"].as_bool().unwrap());
+                let gap = Duration::from_secs(seconds("gap"));
+                let idle = step["idle"].as_bool().unwrap();
+                inputs.push((idle, gap.as_millis()));
+                now += gap;
+                let ready = wait.ready(now, idle);
                 assert_eq!(ready, seconds("remaining") == 0, "{case}: {step}");
                 let elapsed = wait
                     .window
-                    .map_or(0, |(start, _)| now.duration_since(start).as_secs());
-                assert_eq!(elapsed, seconds("credit"), "{case}: {step}");
+                    .map_or(0, |(start, _)| now.duration_since(start).as_millis());
+                results.push((elapsed, ready));
+                assert_eq!(
+                    elapsed.min(15_000),
+                    u128::from(seconds("credit")) * 1000,
+                    "{case}: {step}"
+                );
             }
-        }
+            crate::quint::check_lean(
+                case,
+                include_str!("../lean/UpdateWindow.lean"),
+                format!("UpdateWindow.replay {inputs:?} = {results:?}"),
+            );
+        });
     }
 
     #[test]
@@ -227,6 +228,28 @@ mod tests {
             let status = Status::from_preferences(automatic, staged);
             assert_eq!(serde_json::to_value(status).unwrap(), expected);
             assert_eq!(status == Status::Pending, automatic && staged);
+        }
+    }
+
+    #[test]
+    fn restart_threshold_and_maximum_gap_are_inclusive() {
+        for (gap, expected) in [(1999, true), (2000, true), (2001, false)] {
+            let mut idle = Idle::default();
+            let start = Instant::now();
+            let mut sample = |ms| idle.ready(start + Duration::from_millis(ms), true);
+            for ms in (0..=12_000).step_by(1000) {
+                assert!(!sample(ms));
+            }
+            assert!(!sample(15_000 - gap));
+            assert_eq!(sample(15_000), expected, "gap {gap} ms");
+        }
+        let mut idle = Idle::default();
+        let start = Instant::now();
+        for ms in (0..=14_000).step_by(2000).chain([14_999, 15_000]) {
+            assert_eq!(
+                idle.ready(start + Duration::from_millis(ms), true),
+                ms >= 15_000
+            );
         }
     }
 

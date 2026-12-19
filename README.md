@@ -2,17 +2,46 @@
 
 English · [日本語](README_ja.md)
 
-**A Pomodoro timer for the macOS menu bar that shows when your AI agents were working.**
+**Your agents work in parallel. Your attention doesn't.**
 
-Right-click the bird to start a 25-minute session, or choose Flow to count up. If you use [Rex](https://www.superlogical.com/rex), [turn on auto-start](#automate-focus) to start the timer when an agent launches or begins work. Poppo records the pane names and working times for you. The timer also works without Rex.
+Poppo is a Pomodoro timer for the macOS menu bar. It tracks your AI agents in [Rex](https://www.superlogical.com/rex) while you focus. When you’re ready to check in, see who needs your input and jump straight to that pane.
+
+Right-click the bird to start a 25-minute session, or choose Flow to count up. If you [enable auto-start](#automate-focus), Poppo starts the timer when an agent launches or begins working in Rex. The timer also works without Rex.
 
 <img src="docs/images/timer-en.png" width="320" alt="Light mode. The Focus timer has 20:14 left and three agents are active."> <img src="docs/images/rex-en.png" width="320" alt="Dark mode. The Rex tab shows how long Codex, Claude Code and Gemini CLI have been working in each pane.">
 
-*Poppo v0.1.2 with sample activity.* Open **Rex** to see what each agent is doing. Click a name to jump to its pane, or open [History](#see-what-your-agents-did) to see when their work overlapped.
+*Poppo with sample activity.* Three agents are working at once. Poppo records their pane names and working times automatically.
 
 ## Install
 
-Poppo is free and open source. The universal download includes the app, the `poppo` CLI and an optional Codex skill for Apple silicon and Intel Macs running macOS 12 or later. No Rust toolchain is needed. **Apple has not notarized v0.1.2.** See [First launch](#first-launch) before opening the app.
+Poppo is free and open source. The universal download includes the app, the `poppo` CLI and an optional Codex skill for Apple silicon and Intel Macs running macOS 12 or later. No Rust toolchain is needed. **Apple has not notarized v0.1.3.** See [First launch](#first-launch) before opening the app.
+
+### Set up with Claude Code or Codex
+
+Paste this prompt into Claude Code or Codex with terminal access on your Mac. You don't need to clone the repository.
+
+```text
+Set up the Poppo menu bar app and CLI on this Mac and verify both.
+Use the instructions at https://github.com/nwiizo/poppo#install.
+
+1. Confirm this Mac runs macOS 12 or later. Reuse any existing Poppo.app.
+   Preserve my timer, history and settings unless I request a change.
+2. For a new install, run brew install --cask nwiizo/tap/poppo.
+   If Homebrew is unavailable, download the latest universal ZIP from
+   https://github.com/nwiizo/poppo/releases/latest and verify its SHA-256
+   against the release checksum before installing.
+   If the CLI is missing, follow the README's “Download the app” steps
+   to link the bundled executable without overwriting files.
+3. Open the installed Poppo.app before running the CLI. If macOS blocks
+   it, pause and show me the README's “First launch” steps. Leave macOS
+   security protections in place. Resume after I approve the app.
+4. Confirm the app is running. Check that the path from command -v poppo
+   points to this app's executable. Run poppo --version and poppo status
+   without starting a timer. Report the version, app and CLI paths,
+   which checks passed and any remaining steps.
+```
+
+To start a timer when a Rex agent begins work, add “Enable [Rex auto-start](#automate-focus)” to the prompt. [Open at login](#open-at-login) is a separate option.
 
 ### Install the app and CLI with Homebrew
 
@@ -61,29 +90,38 @@ Opening the app at login and starting a timer when a Rex agent begins work are i
 
 ## Use the timer
 
+During Focus or Flow, Poppo keeps requests out of view. When you’re ready, open **Rex → View updates → Pending** to see which agents need input, are waiting for approval or ran into an error. Click a name to jump to its pane. The panel won’t pop up when a break starts. Later, [History](#see-what-your-agents-did) shows where your agents’ work overlapped.
+
 | Action | Result |
 | --- | --- |
 | Right-click the menu bar icon | Start, pause or resume without resetting the clock |
 | Left-click the icon | Choose Focus, Flow, Review or Break and start from the panel |
 | Pause / Resume | Keep the session and exclude the pause from elapsed time |
-| Finish & save | Save elapsed time and return to idle |
-| Mark complete | Count a completed round and start a break |
+| End early | Log the time you spent and return to idle. The session won’t count as complete. |
+| Finish & take a break | Log the time you spent, count the session as complete and start a break |
 | Click a pane name | Open the matching Rex pane, when available |
 | History | Choose a day, inspect the roadmap or copy a Markdown report |
 | Settings button at the top right or <kbd>⌘</kbd> + <kbd>,</kbd> | Open Settings in a separate window |
-| Escape or switch windows | Dismiss the panel and keep timing |
+| Done, Escape, <kbd>⌘</kbd> + <kbd>W</kbd> or the close button in Settings | Return to the Timer tab, even when you opened Settings from History or Rex |
+| Escape in the panel or switch to another app | Dismiss Poppo and keep timing |
 
 Focus defaults to 25 minutes followed by a five-minute break. Every fifth completed round of the day gets a 15-minute break. A cuckoo calls once for a short break, twice for a long one and once when a break ends. Focus resumes automatically after a break unless you disable that option. Break ticking is off by default.
 
 ### Appearance
 
-In v0.1.2, **Settings → Appearance** defaults to **Auto**, which follows macOS. Choose **Light** or **Dark** to keep Poppo in one mode. The panel and Settings change together. Poppo remembers your choice on this Mac without changing the timer or history.
+The inner dial advances one mark per second. It moves in quick steps during Focus and glides during short and long breaks. Pausing stops the motion. With Reduce Motion enabled, the marker updates without animation.
+
+**Settings → Appearance** defaults to **Auto**, which follows macOS. Choose **Light** or **Dark** to keep Poppo in one mode. The panel and Settings change together. Poppo remembers your choice on this Mac without changing the timer or history.
 
 ## See what your agents did
 
 <img src="docs/images/history-en.png" width="644" alt="History shows a 10:05 Focus session. Codex worked for 10:05, Claude Code for 03:55 and Gemini CLI for 01:50.">
 
 In this session, **Peak 3** means all three agents were active together at one point. **Overlap 04:50** means that at least two agents worked at the same time for 4 minutes and 50 seconds.
+
+In **History**, choose **Day** and pick a date, or choose **Quarter** and select a year and calendar quarter. The arrows move one day or quarter at a time. Select a date in the quarterly summary to open its roadmap. Poppo groups finished timers by their local end date.
+
+**Active time by Rex session** shows how long at least one agent was working in each session during finished Focus and Flow timers. If two agents in the same session worked together for five minutes, that counts as five minutes. Different sessions can overlap, so their times can add up to more than your focus time. **Unknown** means only a start was recorded. **≥** marks a partial total.
 
 Poppo checks Rex when Focus or Flow starts, including panes already reporting Working. It listens for changes while the menu bar app is running. The badge shows the current count. A plus sign indicates an incomplete count. The remote count is part of the total.
 
@@ -92,6 +130,18 @@ Poppo checks Rex when Focus or Flow starts, including panes already reporting Wo
 - **History** distinguishes agents from runs. It records what started the timer, waits for input or approval, and periods when a host was unreachable. Missing past observations stay unknown.
 
 In Settings, choose all sessions, one session or no tracking. All sessions includes hosts registered in Rex. Poppo does not start stopped Rex servers. Jumping between sessions requires the local Rex app and Remote Control. A remote jump also needs a connected client with a unique matching label.
+
+### Pick up where you left off
+
+After a break, look below the clock for **1 pending · 1 new · 1 ongoing**. Click the summary, then a pane name to open it in Rex. The oldest requests come first. If nothing needs attention and nothing finished, the clock keeps its usual controls.
+
+In **Rex → Requests & reviews**, input requests, approvals and errors are separate from completed work. **Unconfirmed** means Poppo lost track of a pane. A completion goes into **To review** when Rex reports Done for work Poppo observed. Opening the pane keeps it on the list. Choose **Mark reviewed** when you're finished. **Copy Markdown** carries unresolved items and saved names into your next session.
+
+Choose **Start review** when idle. If Focus or Flow is running, **End this session and start a review** saves the elapsed time and starts a separate timer. Reviewing three items in ten minutes adds ten minutes of review time.
+
+- Click the eye icon (**Hide activity**) to hide agent counts and names for the current Focus or Flow session. Recording and sounds continue.
+- **Settings → Rex → Hints** lets you set an agent count and a run length in minutes. The Rex tab highlights values above either threshold. Set each to zero to turn it off.
+- In **History**, expand **Time waiting by active agent count**. Two simultaneous five-minute waits count as five minutes. Pauses and breaks are excluded. **Unknown total** covers periods with incomplete data. The indented rows show how many agents you could still observe. Those intervals are already included in the unknown total.
 
 ### Automate focus
 
@@ -103,15 +153,17 @@ poppo settings --stop-if-idle true
 poppo settings --auto-focus true
 ```
 
-- `--auto-start` starts focus when a supported agent launches or starts working in a tracked session while Poppo is idle. It leaves paused and running timers alone.
+- `--auto-start` starts focus when a supported agent launches or starts working in a tracked session while Poppo is idle. It leaves paused and running timers alone. A timestamped Working event at or before the last stop cannot restart the timer. Poppo processes expired timers before deciding whether to start a new round.
 - `--stop-if-idle` saves a completed focus round and skips the break if no Working activity was recorded. This can happen if Rex was unreachable. Manual completion, Flow and Review are unaffected.
 - `--auto-focus` starts the next focus round when a break ends.
 
-The first two options default to off and require tracking. Pass `false` to disable any of the three.
+The first two options default to off and require tracking. Pass `false` to disable an option.
+
+With **Wait for activity after breaks** (`poppo settings --resume-on-work true`), Poppo starts once it confirms a tracked agent is working. If no work is visible and a host is unreachable, Poppo retries. You can still start manually. This setting defaults to off and takes precedence over `--auto-focus` while tracking is enabled.
 
 ## CLI and Markdown
 
-The CLI and the app share one timer. Use `pause` to keep the remaining time. Use `stop` to end and save the session.
+The CLI and the app share one timer. Use `poppo pause` to pause and resume later. Use `poppo stop` to end early or `poppo complete` to finish and take a break. Both commands save the time you spent.
 
 ```sh
 poppo start
@@ -124,11 +176,16 @@ poppo inbox --current --pending
 poppo stop
 poppo report --markdown
 poppo report --date 2026-12-16 --json
+poppo report --quarter 2026-Q4
+poppo report --quarter 2026-Q4 --json
+poppo copy --quarter 2026-Q4
 poppo copy --date 2026-12-16
 poppo --help
 ```
 
-`poppo status --markdown` exports the current session. `poppo report --markdown` and `poppo copy` include today's finished sessions and the active timer separately. With `--date YYYY-MM-DD`, only sessions that ended on that local date are included. Use `--started-ms STARTED_MS` instead to select one session for Markdown or copy.
+`poppo status --markdown` exports the current session. `poppo report --markdown` and `poppo copy` include today's finished sessions and the active timer separately. Choose one filter for finished timers with `--date YYYY-MM-DD` or `--quarter YYYY-Q1` through `YYYY-Q4`. Use `--started-ms STARTED_MS` to select one timer for Markdown or copy.
+
+Both daily and quarterly JSON include `sessions`, sorted by `active_ms`. Each row has a Rex `session_id`, the recorded `name`, a duration in milliseconds (or `null` if unknown) and a `partial` flag. Quarterly JSON contains daily totals in `days` and leaves `entries` empty. Use `--date` to fetch the individual entries.
 
 To use the [Codex skill](skills/poppo/SKILL.md) with the default installation path, run the following once.
 
@@ -136,6 +193,17 @@ To use the [Codex skill](skills/poppo/SKILL.md) with the default installation pa
 mkdir -p "$HOME/.codex/skills"
 ln -s /Applications/Poppo.app/Contents/Resources/skills/poppo "$HOME/.codex/skills/poppo"
 ```
+
+### Carry work forward from the CLI
+
+```sh
+poppo quiet on
+poppo settings --parallel-limit 3 --long-run-minutes 45
+poppo handoff --markdown
+poppo handoff --json
+```
+
+Read the review ID from `reviews[].id`. Use `poppo evidence ID HTTPS_URL` to attach a test run or diff supplied by an agent or CI. Links are saved locally and included in handoffs. Avoid URLs containing tokens. A link leaves the item pending until you run `poppo reviewed ID` or mark it reviewed in the app. Daily and quarterly JSON reports include `workload.by_active` and `workload.unknown_ms`. The `partial_by_active` breakdown is part of `unknown_ms`.
 
 ## Architecture
 
@@ -185,13 +253,19 @@ cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-targets
 ```
 
-With Quint and Earnest installed, you can check the [automatic restart model](quint/verification.qnt). The Rust test replays the same three examples covering the 15-second boundary, a brief panel visit and missed observations. These tools are optional for normal builds.
+### Check the timer specifications
+
+On macOS, install Quint, Earnest and elan with the pinned [Lean version](lean-toolchain). These tools are optional for normal builds.
 
 ```sh
-quint typecheck quint/verification.qnt
+lean -E hasSorry lean/RexStart.lean
+lean -E hasSorry lean/UpdateWindow.lean
+earnest verify --no-cache quint/rex_start.qnt
 earnest verify --no-cache quint/verification.qnt
-cargo test --locked --bin poppo replay_quint -- --ignored
+cargo test --locked --bin poppo replay_quint -- --ignored --show-output
 ```
+
+The [Rex model](quint/rex_start.qnt) covers manual controls, delayed reports and repeated progress for one tracked agent. [Lean](lean/RexStart.lean) checks arbitrary finite sequences of timestamped reports after deadlines have been settled. The same Lean file proves that the optional post-break policy waits through empty samples and keeps the first confirmed start time across later samples. The [update model](quint/verification.qnt) and [its proof](lean/UpdateWindow.lean) cover the 15-second idle window and interruptions. The verifier compares each step of [seven required examples](quint/required.txt) with Rust and Lean. Live Rex delivery, reports without timestamps and macOS installation are outside the proofs.
 
 To reproduce a slow History view, save a nonempty day from `poppo report --date YYYY-MM-DD --json` outside the repository. Run `POPPO_TEST_REPORT=/path/to/report.json cargo test --locked --test reload`. WebKit measures five date changes, page loads and timer refreshes. The report may contain private pane titles. Keep it local and delete it after testing.
 
@@ -211,4 +285,4 @@ Maintainers can follow the [release skill](.agents/skills/poppo-release/SKILL.md
 | `REX_BLOCK` | Identify the current Rex pane for an unscoped inbox request |
 | `CARGO_TARGET_DIR` | Override the build output directory |
 
-See [user stories and test observations in Japanese](USER_STORIES.md) and the [MIT License](LICENSE).
+See [features, user stories and test observations in Japanese](USER_STORIES.md) and the [MIT License](LICENSE).

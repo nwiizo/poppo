@@ -53,13 +53,18 @@ fn main() -> anyhow::Result<()> {
     };
     let (panel, _panel_window) = build(Page::Panel)?;
     let (settings, _settings_window) = build(Page::Settings)?;
-    let deadline = Instant::now() + Duration::from_secs(10);
+    // WebKit launches a pair of processes and reloads both pages on cold starts.
+    let deadline = Instant::now() + Duration::from_secs(60);
     let mut counts = [0; 2];
-    let mut closed = [false; 2];
+    let mut closed = [0; 2];
+    let mut settings_return = Value::Null;
+    let mut attention = Value::Null;
     let mut refreshed = false;
     let mut starts = Vec::new();
     let mut pause_actions = Vec::new();
+    let mut end_actions = Vec::new();
     let mut resume_panel = Value::Null;
+    let mut seconds = Value::Null;
     let mut timeline = Value::Null;
     let mut dates = Vec::new();
     let mut activity = Value::Null;
@@ -103,13 +108,18 @@ fn main() -> anyhow::Result<()> {
                     Some("layoutCheck") => layouts.push(message),
                     Some("appearance") => appearances.push(message["value"].clone()),
                     Some("resumePanel") => resume_panel = message,
+                    Some("seconds") => seconds = message,
                     Some("timeline")=>timeline=message,
                     Some("historyCheck")=>history=message,
+                    Some("settingsReturn")=>settings_return=message,
+                    Some("attentionCheck")=>attention=message,
+                    Some("scriptError")=>panic!("WebKit test error: {message}"),
                     Some("earlier")=>earlier_requests+=1,
                     Some("login"|"loginitems")=>login.push(message),
                     Some("updates")=>updates.push(message["enabled"].clone()),
                     Some("day"|"copy") if message["date"].is_string()=>dates.push(message["date"].clone()),
                     Some("timer") if matches!(message["action"]["op"].as_str(),Some("pause"|"resume")) => pause_actions.push(message["action"].clone()),
+                    Some("timer") if matches!(message["action"]["op"].as_str(),Some("stop"|"complete")) => end_actions.push(message["action"].clone()),
                     Some("timer") if message["action"]["op"]=="settings" => settings_changes.push(message["action"].clone()),
                     Some("timer") => starts.push((planned.clone(), message["action"].clone())),
                     Some("activity") => activity = message,
@@ -129,8 +139,8 @@ fn main() -> anyhow::Result<()> {
             let ready = match raw.as_str() {
                 r#"{"kind":"ready"}"# => Some(0),
                 r#"{"kind":"settingsready"}"# => Some(1),
-                r#"{"kind":"hide"}"# => {closed[0]=true;None},
-                r#"{"kind":"closesettings"}"# => {closed[1]=true;None},
+                r#"{"kind":"hide"}"# => {closed[0]+=1;None},
+                r#"{"kind":"closesettings"}"# => {closed[1]+=1;None},
                 r#"{"kind":"rex","request":{"op":"sessions"}}"#=>{refreshed=true;None},
                 _ => None,
             };
@@ -141,6 +151,8 @@ fn main() -> anyhow::Result<()> {
                     web.reload().expect("WebKit reload");
                 } else {
                     if index==0 {
+                        web.evaluate_script("window.onerror=(message,_,line)=>send('scriptError',{message,line})")
+                            .expect("Report JavaScript test failures");
                         web.evaluate_script(r#"
                             (()=>{
                             window.receive({timer:null,selected:null,config:{long_break_every:5,short_break_minutes:5,long_break_minutes:15,volume:30},minutes:25,language:'en',today:{entries:[],completed:0,focus_ms:0,review_ms:0,break_ms:0}});
@@ -173,6 +185,25 @@ fn main() -> anyhow::Result<()> {
                             const timer = {mode:'Flow',clock:'02:00',started_ms:1000,agents,active:2,remote_active:1};
                             window.receive({...state,now:121000,timer,scope:'all',language:'ja'});
                             checkTimer('live');
+                            const wheel=document.getElementById('tickWheel');
+                            const positions=[];
+                            for(const [elapsed,paused] of [[59000,false],[59950,false],[60000,false],
+                                [61000,false],[61000,true],[61000,false],[62000,false],[190000,false]]){
+                                window.receive({...state,timer:{...timer,elapsed,paused}});
+                                positions.push([wheel?.style.transform,wheel?.classList.contains('stepping')]);
+                            }
+                            const motion=[];
+                            for(const mode of ['Focus','Break']){
+                                const example={...timer,mode,started_ms:mode==='Focus'?10001:20001,limit:300000};
+                                for(const elapsed of [0,1000]){
+                                    window.receive({...state,timer:{...example,elapsed}});
+                                    void wheel.getBoundingClientRect();
+                                }
+                                motion.push(parseFloat(getComputedStyle(wheel).transitionDuration));
+                            }
+                            const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+                            send('seconds',{positions,motion,reduced});
+                            window.receive({...state,timer});
                             document.querySelector('[data-page="rex"]').click();
                             const trio=['UI','Tests','Docs'].map((name,i)=>({...work,
                                 block_id:'block:'+i,title:name+' の変更を確認',app:['Codex','Claude Code','Gemini CLI'][i]}));
@@ -269,6 +300,8 @@ fn main() -> anyhow::Result<()> {
                             const entry={...rest,completed:true,ended_ms:421000,elapsed_ms:300000};
                             const active={...work,record_id:'',rounds:1,session_id:'session:a',block_id:'block:c'};
                             window.receive({...state,timer:null,now:421000,today:{...state.today,entries:[entry]},ongoing:{items:[active],as_of_ms:420000}});
+                            // Break completion leaves History open. The user chooses Rex.
+                            document.querySelector('[data-page="rex"]').click();
                             window.receive({rex:{sessions:[{session_id:'session:a',label:'A'},{session_id:'session:b',label:'B'}]}});
                             const first={block_id:'block:a',session_id:'session:a',session_label:'A',label:'設計',app:'Codex',state:'blocked',updated_ms:242000};
                             const second={...first,session_id:'session:b',session_label:'B',block_id:'block:b',label:'検証',state:'done',updated_ms:400000};
@@ -366,6 +399,7 @@ fn main() -> anyhow::Result<()> {
                             const controls=document.getElementById('controls');
                             const ready=controls.querySelectorAll('button:not([hidden])').length===1&&!startButton.hidden;
                             const pausedModes=[];
+                            const endLabels=[];
                             for(const mode of ['Focus','Flow','Review','Break']){
                                 const language=mode==='Focus'?'ja':'en';
                                 const labels=[mode];
@@ -376,6 +410,11 @@ fn main() -> anyhow::Result<()> {
                                     checkTimer(mode+(paused?' paused':' running'));
                                     const bounds=center?.getBoundingClientRect();
                                     const fits=buttons.every(b=>b.scrollWidth<=b.clientWidth);
+                                    if(!paused){
+                                        const ends=buttons.filter(b=>b!==center);
+                                        endLabels.push(ends.map(b=>b.textContent));
+                                        for(const button of ends)button.click();
+                                    }
                                     if(bounds&&Math.abs(bounds.left+bounds.width/2-innerWidth/2)<1&&fits&&
                                        buttons[0].id==='finish'&&buttons.length===(mode==='Break'?2:3)){
                                         labels.push(center.innerText);
@@ -385,7 +424,7 @@ fn main() -> anyhow::Result<()> {
                                 }
                                 pausedModes.push(labels);
                             }
-                            window.ipc.postMessage(JSON.stringify({kind:'resumePanel',ready,pausedModes}));
+                            send('resumePanel',{ready,pausedModes,endLabels});
                             const timeline={origin:{kind:'working',pane:'ポッポ実装'},pauses:[{started_ms:21000,ended_ms:31000}],
                                 changes:[{work,state:'done'},{work:runs[1],state:'permission'}],
                                 waits:[{work:{...work,at_ms:34000},kind:'permission',ended_ms:36000,resolved:true}],
@@ -416,6 +455,18 @@ fn main() -> anyhow::Result<()> {
                         let entries = report.as_ref().map(|day| &day["entries"]);
                         web.evaluate_script(&format!("({})({})", include_str!("history.js"), json!(entries)))
                             .expect("History navigation");
+                        web.evaluate_script(r#"
+                            // Given History, a normal reopen preserves the tab.
+                            document.querySelector('[data-page="today"]').click();
+                            window.panelOpened();
+                            const keptHistory=!$('today').hidden;
+                            // When Settings closes, the running clock is visible again.
+                            window.receive({...state,timer:{mode:'Break',clock:'04:12',started_ms:state.now,elapsed:48}});
+                            window.panelOpened('settings');
+                            send('settingsReturn',{keptHistory, clock:$('clock').textContent,
+                                timer:!$('timer').hidden && $('today').hidden && $('clock').getClientRects().length>0});
+                        "#).expect("Return from Settings");
+                        web.evaluate_script(include_str!("attention.js")).expect("Attention after a break");
                     } else {
                         web.evaluate_script(r#"
                             const preferences={language:'ja',auto_focus:true,auto_start:false,stop_if_idle:false,volume:0,break_volume:0,scope:'all',short_break_minutes:5,long_break_minutes:15,focus_minutes:25,long_break_every:5};
@@ -450,6 +501,15 @@ fn main() -> anyhow::Result<()> {
                             window.receive({...preferences,language:'en',auto_start:true,stop_if_idle:true});
                             if(launch?.checked&&launch.closest('label').innerText.includes('agent'))launch.click();
                             if(idle?.checked&&idle.closest('label').innerText.includes('activity'))idle.click();
+                            const wait=document.getElementById('resume_on_work');
+                            if(wait.closest('label').innerText.includes('after breaks'))wait.click();
+                            window.receive({...preferences,resume_on_work:true,parallel_limit:3,long_run_minutes:20});
+                            if(auto.disabled&&wait.checked&&wait.closest('label').innerText.includes('休憩後'))wait.click();
+                            const limit=document.getElementById('parallel_limit');
+                            if(limit.value==='3'){
+                                limit.value='4';
+                                limit.dispatchEvent(new Event('change'));
+                            }
                             const atLogin=document.getElementById('atLogin');
                             if(atLogin){
                                 window.receive({login:'disabled'});
@@ -462,13 +522,15 @@ fn main() -> anyhow::Result<()> {
                                 window.receive({login:'unavailable'});
                                 atLogin.click();
                             }
+                            document.getElementById('done').click();
+                            document.dispatchEvent(new KeyboardEvent('keydown',{key:'w',metaKey:true}));
                         "#).expect("Auto focus preference");
                     }
                     web.evaluate_script("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))").expect("Escape");
                 }
             }
         }
-        if (closed==[true,true] && refreshed) || Instant::now() >= deadline {
+        if (closed==[1,3] && refreshed) || Instant::now() >= deadline {
             *control = ControlFlow::Exit;
         }
     });
@@ -477,11 +539,21 @@ fn main() -> anyhow::Result<()> {
         "Panel and settings must both initialize before and after reload. Received {counts:?}"
     );
     anyhow::ensure!(
-        closed == [true, true] && refreshed,
-        "Escape {closed:?} and Rex refresh {refreshed} after reload"
+        closed == [1, 3] && refreshed,
+        "Escape in panel, Done/Command-W/Escape in Settings {closed:?} and Rex refresh {refreshed}"
     );
     assert_eq!(updates, [json!(true), json!(false)]);
+    assert_eq!(
+        settings_return,
+        json!({"kind":"settingsReturn","keptHistory":true,"clock":"04:12","timer":true})
+    );
     assert_eq!(appearances, [json!("light"), json!("dark"), json!("auto")]);
+    assert_eq!(
+        attention,
+        json!({"kind":"attentionCheck","summary":"要確認 1 · 新着完了 1 · 継続 1 ›",
+      "english":"1 pending · 1 new · 1 ongoing ›","fits":true,"queueOK":true,"limits":true,
+      "hidden":true,"unchanged":true,"rest":true,"hours":true})
+    );
     assert_eq!(layouts.len(), 14);
     for layout in &layouts {
         assert_eq!(layout["fits"], true, "{layout}");
@@ -498,6 +570,7 @@ fn main() -> anyhow::Result<()> {
     );
     assert_eq!(history["correct"], true);
     assert_eq!(history["stable"], true);
+    assert_eq!(history["quarter"], true, "{history}");
     assert_eq!(
         login,
         [
@@ -514,6 +587,9 @@ fn main() -> anyhow::Result<()> {
             json!({"op":"settings","stop_if_idle":true}),
             json!({"op":"settings","auto_start":false}),
             json!({"op":"settings","stop_if_idle":false}),
+            json!({"op":"settings","resume_on_work":true}),
+            json!({"op":"settings","resume_on_work":false}),
+            json!({"op":"settings","parallel_limit":4}),
         ]
     );
     assert!(
@@ -612,6 +688,40 @@ fn main() -> anyhow::Result<()> {
     ];
     assert_eq!(starts, expected.map(|action| (action.clone(), action)));
     assert_eq!(resume_panel["ready"], true, "{resume_panel}");
+    if seconds["reduced"] == true {
+        assert_eq!(seconds["motion"], json!([0, 0]));
+    } else {
+        assert_eq!(seconds["motion"], json!([0.26, 1]));
+    }
+    assert_eq!(
+        seconds["positions"],
+        json!([
+            ["rotate(354deg)", false],
+            ["rotate(354deg)", false],
+            ["rotate(360deg)", true],
+            ["rotate(366deg)", true],
+            ["rotate(6deg)", false],
+            ["rotate(6deg)", false],
+            ["rotate(12deg)", true],
+            ["rotate(60deg)", false]
+        ])
+    );
+    assert_eq!(
+        resume_panel["endLabels"],
+        json!([
+            ["途中終了", "完走して休憩"],
+            ["End early", "Finish & take a break"],
+            ["End early", "Finish & take a break"],
+            ["End early"]
+        ])
+    );
+    assert_eq!(
+        end_actions,
+        [
+            "stop", "complete", "stop", "complete", "stop", "complete", "stop"
+        ]
+        .map(|op| json!({"op":op}))
+    );
     assert_eq!(
         resume_panel["pausedModes"],
         json!([
@@ -622,7 +732,17 @@ fn main() -> anyhow::Result<()> {
         ])
     );
     assert_eq!(pause_actions.len(), 8);
-    assert_eq!(dates, [json!("2026-12-16"), json!("2026-12-16")]);
+    assert_eq!(
+        dates,
+        [
+            "2026-12-16",
+            "2026-12-16",
+            "2026-Q4",
+            "2027-Q1",
+            "2027-Q1",
+            "2027-01-05"
+        ]
+    );
     assert_eq!(timeline["back"], "2026-12-17");
     assert_eq!(timeline["pieces"], 2, "{timeline}");
     assert_eq!(timeline["countCards"], 1);

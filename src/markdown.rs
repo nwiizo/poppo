@@ -1,21 +1,24 @@
 use crate::{
     store,
-    timer::{Agents, Entry, Lang, Mode, State, Timeline, Timer, Working, format_time, local_date},
+    timer::{
+        Agents, Entry, Lang, Mode, Period, State, Timeline, Timer, Working, format_duration,
+        format_time, local_date,
+    },
 };
 use anyhow::{Context, Result};
-use jiff::{Timestamp, civil::Date, tz::TimeZone};
+use jiff::{Timestamp, tz::TimeZone};
 use std::fmt::Write;
 
 pub enum Scope {
     Today,
-    Day(Date),
+    Period(Period),
     Current,
     Session(i64),
 }
 
 impl Scope {
-    pub fn report(started_ms: Option<i64>, date: Option<Date>) -> Self {
-        started_ms.map_or_else(|| date.map_or(Self::Today, Self::Day), Self::Session)
+    pub fn report(started_ms: Option<i64>, period: Option<Period>) -> Self {
+        started_ms.map_or_else(|| period.map_or(Self::Today, Self::Period), Self::Session)
     }
 }
 
@@ -25,9 +28,17 @@ pub fn export(scope: Scope) -> Result<String> {
 }
 
 #[cfg(target_os = "macos")]
-pub fn copy(started_ms: Option<i64>, date: Option<Date>) -> Result<()> {
-    let text = export(Scope::report(started_ms, date))?;
+pub fn copy(started_ms: Option<i64>, period: Option<Period>) -> Result<()> {
+    let text = export(Scope::report(started_ms, period))?;
     write_text(&objc2_app_kit::NSPasteboard::generalPasteboard(), &text)
+}
+
+#[cfg(target_os = "macos")]
+pub fn copy_handoff(state: &State) -> Result<()> {
+    write_text(
+        &objc2_app_kit::NSPasteboard::generalPasteboard(),
+        &handoff(state)?,
+    )
 }
 
 #[cfg(target_os = "macos")]
@@ -63,6 +74,54 @@ fn plain(value: &str) -> String {
     escaped
 }
 
+pub fn handoff(state: &State) -> Result<String> {
+    let mut out = String::new();
+    let lang = state.config.language;
+    let q = &state.attention;
+    for unknown in [false, true] {
+        writeln!(
+            out,
+            "## {}",
+            if unknown {
+                lang.pick("未確認", "Unconfirmed")
+            } else {
+                lang.pick("要確認", "Pending")
+            }
+        )?;
+        for row in q.pending.iter().filter(|p| p.actor.unknown == unknown) {
+            writeln!(
+                out,
+                "- {} · {} · {}",
+                row.kind.label(lang),
+                plain(&row.actor.label()),
+                local(row.since_ms, "%Y-%m-%d %H:%M")?
+            )?;
+        }
+        if unknown {
+            for actor in q.active.iter().filter(|a| a.unknown) {
+                writeln!(out, "- {}", plain(&actor.label()))?;
+            }
+        }
+        writeln!(out)?;
+    }
+    writeln!(out, "## {}", lang.pick("レビュー待ち", "To review"))?;
+    for row in &q.reviews {
+        writeln!(
+            out,
+            "- #{} · {} · {}",
+            row.id,
+            plain(&row.actor.label()),
+            local(row.completed_ms, "%Y-%m-%d %H:%M")?
+        )?;
+        if let Some(url) = &row.evidence
+            && crate::timer::valid_link(url)
+        {
+            writeln!(out, "  - <{url}>")?;
+        }
+    }
+    Ok(out)
+}
+
 fn local(ms: i64, pattern: &str) -> Result<String> {
     Ok(Timestamp::from_millisecond(ms)?
         .to_zoned(TimeZone::system())
@@ -78,7 +137,7 @@ pub(crate) fn render(state: &State, now: i64, scope: Scope) -> Result<String> {
     let lang = state.config.language;
     let mut out = String::new();
     let current = state.timer.as_ref();
-    let mut date = local_date(now)?;
+    let mut period = Period::Day(local_date(now)?);
     match scope {
         Scope::Current => match current {
             Some(t) => live(&mut out, t, now, lang)?,
@@ -96,26 +155,66 @@ pub(crate) fn render(state: &State, now: i64, scope: Scope) -> Result<String> {
                     .context("該当する計測がありません")?;
                 finished(&mut out, e, lang)?;
             }
-            date = local_date(id)?;
+            period = Period::Day(local_date(id)?);
         }
-        Scope::Today | Scope::Day(_) => {
-            if let Scope::Day(d) = scope {
-                date = d;
+        Scope::Today | Scope::Period(_) => {
+            if let Scope::Period(p) = scope {
+                period = p;
             }
-            let day = state.day(date)?;
+            let day = state.report(period)?;
             writeln!(
                 out,
                 "**{}** · {} {} · {} {} · {} {} · {} {}",
                 lang.pick("終了分", "Finished sessions"),
                 Mode::Focus.label(lang),
-                format_time(day.focus_ms),
+                format_duration(day.totals.focus_ms),
                 Mode::Review.label(lang),
-                format_time(day.review_ms),
+                format_duration(day.totals.review_ms),
                 Mode::Break.label(lang),
-                format_time(day.break_ms),
+                format_duration(day.totals.break_ms),
                 lang.pick("完走", "Completed"),
-                day.completed
+                day.totals.completed
             )?;
+            let workload = day.workload.lines(lang);
+            if !workload.is_empty() {
+                writeln!(
+                    out,
+                    "\n## {}\n",
+                    lang.pick(
+                        "同時稼働数と確認待ち時間",
+                        "Time waiting by active agent count"
+                    )
+                )?;
+                for line in workload {
+                    writeln!(out, "- {line}")?;
+                }
+            }
+            if !day.sessions.is_empty() {
+                writeln!(
+                    out,
+                    "\n## {}\n",
+                    lang.pick("Rex セッション別の稼働時間", "Active time by Rex session")
+                )?;
+                for session in &day.sessions {
+                    writeln!(
+                        out,
+                        "- {} · {} · {}",
+                        plain(session.name),
+                        plain(session.session_id),
+                        session.duration(lang)
+                    )?;
+                }
+            }
+            if day.sessions_incomplete {
+                writeln!(
+                    out,
+                    "\n{}",
+                    lang.pick(
+                        "一部の稼働時間を取得できませんでした。",
+                        "Some activity could not be measured."
+                    )
+                )?;
+            }
             if let Some(t) = current.filter(|_| matches!(scope, Scope::Today)) {
                 live(&mut out, t, now, lang)?;
             }
@@ -124,7 +223,7 @@ pub(crate) fn render(state: &State, now: i64, scope: Scope) -> Result<String> {
             }
         }
     }
-    Ok(format!("# Poppo · {}\n\n{}\n", date, out.trim()))
+    Ok(format!("# Poppo · {}\n\n{}\n", period, out.trim()))
 }
 
 fn live(out: &mut String, t: &Timer, now: i64, lang: Lang) -> Result<()> {

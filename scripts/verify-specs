@@ -1,0 +1,13 @@
+#!/bin/sh
+# From the repository root on macOS: rust-harness check . --verify scripts/verify-specs
+# The parent has already verified quint/verification.qnt and the C4 guide.
+set -eu
+rust-harness quint quint/rex_start.qnt
+log=$(mktemp "${TMPDIR:-/tmp}/poppo-replay.XXXXXXXX")
+trap 'rm -f "$log"' EXIT
+if ! cargo test --locked --bin poppo replay_quint -- --ignored --show-output >"$log" 2>&1; then
+    cat "$log" >&2
+    exit 1
+fi
+cat "$log"
+rust-harness evidence quint/required.txt "$log"

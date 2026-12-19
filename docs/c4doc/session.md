@@ -26,7 +26,7 @@ sequenceDiagram
     n_rex->>n_app: Report a status change
     n_app->>n_state: Update working intervals
     end
-    n_user->>n_app: Finish and save the session
+    n_user->>n_app: End early
     n_app->>n_state: Close intervals and save history
 ```
 
@@ -34,18 +34,18 @@ sequenceDiagram
 
 Run poppo report --date YYYY-MM-DD for the local day the session ended. Look for Rex launch when an agent process started, or Working detected when an agent entered Working in an existing pane. Repeated progress for that turn does not start another timer. If the entry has no saved origin, the report cannot tell you what started it.
 
-This sequence follows a successful launch and an early finish. Rex streams events after Poppo subscribes. Under the file lock, start\_for\_agent checks the tracked session, auto-start setting and existing timer. A running or paused timer stays in place. An event timestamp at or before the end of the last session is ignored. The command poppo stop saves elapsed time without marking the round complete.
+This sequence follows a successful launch and an early finish. Rex streams events after Poppo subscribes. Under the file lock, Poppo settles expired timers before checking the tracked session and auto-start setting. A timer still running or paused stays in place. A timestamped Working report cannot start another round if it was issued at or before the last session ended. The command poppo stop saves elapsed time without marking the round complete.
 
-The app also scans panes periodically. A late scan can add a previously unseen agent without replacing newer status information.
+With Wait for activity after breaks on, Focus starts at the first observation of tracked Working activity after the break. Poppo keeps unresolved requests and completions in state.json. Use poppo handoff to review them.  The app also scans panes periodically. A late scan can add a previously unseen agent without replacing newer status information.
 
 ## Elements
 
 | Name | Kind | Technology | Responsibility | Evidence |
 | --- | --- | --- | --- | --- |
-| Mac user | Person | — | Controls focus sessions and checks activity. | Observed: [src/main.rs:248–298](../../src/main.rs#L248-L298); [src/timer.rs:971–1004](../../src/timer.rs#L971-L1004); [src/timer/timeline.rs:28–55](../../src/timer/timeline.rs#L28-L55); [src/main.rs:189–211](../../src/main.rs#L189-L211); [src/controls.rs:62–74](../../src/controls.rs#L62-L74) |
-| Poppo.app | Container | Rust | Runs as a menu bar app or a CLI command. | Observed: [src/main.rs:103–113](../../src/main.rs#L103-L113); [src/app.rs:203–217](../../src/app.rs#L203-L217); [src/main.rs:189–211](../../src/main.rs#L189-L211); [src/app.rs:262–280](../../src/app.rs#L262-L280); [src/app.rs:395–421](../../src/app.rs#L395-L421); [src/updates.rs:68–81](../../src/updates.rs#L68-L81); [src/updates.rs:162–173](../../src/updates.rs#L162-L173) |
-| state.json | Container | JSON | Keeps settings, the current timer and past sessions. | Observed: [src/timer.rs:539–552](../../src/timer.rs#L539-L552); [src/store.rs:25–53](../../src/store.rs#L25-L53); [src/store.rs:177–210](../../src/store.rs#L177-L210) |
-| Rex | Software system | — | Reports agent activity in local and remote panes. | Observed: [src/rex/stream.rs:219–241](../../src/rex/stream.rs#L219-L241); [src/rex/stream.rs:273–302](../../src/rex/stream.rs#L273-L302); [src/rex/stream.rs:306–329](../../src/rex/stream.rs#L306-L329) |
+| Mac user | Person | — | Controls focus sessions and checks activity. | Observed: [src/main.rs:282–346](../../src/main.rs#L282-L346); [src/timer/history.rs:123–217](../../src/timer/history.rs#L123-L217); [src/timer/workload.rs:26–100](../../src/timer/workload.rs#L26-L100); [src/timer/timeline.rs:28–55](../../src/timer/timeline.rs#L28-L55); [src/main.rs:221–244](../../src/main.rs#L221-L244); [src/controls.rs:62–74](../../src/controls.rs#L62-L74) |
+| Poppo.app | Container | Rust | Runs as a menu bar app or a CLI command. | Observed: [src/main.rs:124–134](../../src/main.rs#L124-L134); [src/app.rs:229–244](../../src/app.rs#L229-L244); [src/main.rs:221–244](../../src/main.rs#L221-L244); [src/app.rs:288–306](../../src/app.rs#L288-L306); [src/app.rs:422–448](../../src/app.rs#L422-L448); [src/updates.rs:68–81](../../src/updates.rs#L68-L81); [src/updates.rs:162–173](../../src/updates.rs#L162-L173) |
+| state.json | Container | JSON | Keeps settings, the timer, past sessions, pending requests and unreviewed work. | Observed: [src/timer.rs:577–592](../../src/timer.rs#L577-L592); [src/timer/saved\_config.rs:1–50](../../src/timer/saved_config.rs#L1-L50); [src/timer/attention.rs:6–48](../../src/timer/attention.rs#L6-L48); [src/store.rs:25–53](../../src/store.rs#L25-L53); [src/store.rs:192–225](../../src/store.rs#L192-L225) |
+| Rex | Software system | — | Reports agent activity in local and remote panes. | Observed: [src/rex/stream.rs:217–238](../../src/rex/stream.rs#L217-L238); [src/rex/stream.rs:271–300](../../src/rex/stream.rs#L271-L300); [src/rex/stream.rs:304–322](../../src/rex/stream.rs#L304-L322) |
 
 ## Scenario
 
@@ -53,15 +53,15 @@ Step order and scenario wording are authored by the agent and require review. Ev
 
 | Step | From → To | Interaction | Relationship evidence |
 | --- | --- | --- | --- |
-| 1 | Poppo.app → Rex | Subscribe to pane events | Observed: [src/controls.rs:87–95](../../src/controls.rs#L87-L95); [src/controls.rs:145–154](../../src/controls.rs#L145-L154); [src/rex/stream.rs:219–241](../../src/rex/stream.rs#L219-L241); [src/rex/stream.rs:273–302](../../src/rex/stream.rs#L273-L302); [src/rex/stream.rs:306–329](../../src/rex/stream.rs#L306-L329) |
-| 2 | Rex → Poppo.app | Report an agent launch | Observed: [src/rex/stream.rs:108–173](../../src/rex/stream.rs#L108-L173); [src/rex/stream.rs:300–332](../../src/rex/stream.rs#L300-L332); [src/rex/stream.rs:378–400](../../src/rex/stream.rs#L378-L400) |
-| 3 | Poppo.app → state.json | If enabled and idle, save Focus and its origin | Observed: [src/store.rs:129–150](../../src/store.rs#L129-L150); [src/store/menu.rs:40–81](../../src/store/menu.rs#L40-L81); [src/store.rs:177–210](../../src/store.rs#L177-L210); [src/store.rs:113–127](../../src/store.rs#L113-L127); [src/timer.rs:601–618](../../src/timer.rs#L601-L618); [src/timer.rs:907–935](../../src/timer.rs#L907-L935); [src/timer.rs:198–240](../../src/timer.rs#L198-L240) |
+| 1 | Poppo.app → Rex | Subscribe to pane events | Observed: [src/controls.rs:87–95](../../src/controls.rs#L87-L95); [src/controls.rs:145–154](../../src/controls.rs#L145-L154); [src/rex/stream.rs:217–238](../../src/rex/stream.rs#L217-L238); [src/rex/stream.rs:271–300](../../src/rex/stream.rs#L271-L300); [src/rex/stream.rs:304–322](../../src/rex/stream.rs#L304-L322) |
+| 2 | Rex → Poppo.app | Report an agent launch | Observed: [src/rex/stream.rs:106–172](../../src/rex/stream.rs#L106-L172); [src/rex/stream.rs:298–325](../../src/rex/stream.rs#L298-L325); [src/rex/stream.rs:444–465](../../src/rex/stream.rs#L444-L465); [src/rex/stream.rs:66–104](../../src/rex/stream.rs#L66-L104); [src/rex/stream.rs:368–392](../../src/rex/stream.rs#L368-L392) |
+| 3 | Poppo.app → state.json | If enabled and idle, save Focus and its origin | Observed: [src/store.rs:144–165](../../src/store.rs#L144-L165); [src/timer/attention.rs:260–310](../../src/timer/attention.rs#L260-L310); [src/store/menu.rs:40–81](../../src/store/menu.rs#L40-L81); [src/store.rs:192–225](../../src/store.rs#L192-L225); [src/store.rs:113–139](../../src/store.rs#L113-L139); [src/timer.rs:643–661](../../src/timer.rs#L643-L661); [src/timer.rs:1036–1060](../../src/timer.rs#L1036-L1060); [src/timer/ongoing.rs:181–257](../../src/timer/ongoing.rs#L181-L257); [src/timer.rs:992–1034](../../src/timer.rs#L992-L1034); [src/timer.rs:233–276](../../src/timer.rs#L233-L276) |
 | | | **Loop** During Focus | |
-| 4 | Rex → Poppo.app | Report a status change | Observed: [src/rex/stream.rs:108–173](../../src/rex/stream.rs#L108-L173); [src/rex/stream.rs:300–332](../../src/rex/stream.rs#L300-L332); [src/rex/stream.rs:378–400](../../src/rex/stream.rs#L378-L400) |
-| 5 | Poppo.app → state.json | Update working intervals | Observed: [src/store.rs:129–150](../../src/store.rs#L129-L150); [src/store/menu.rs:40–81](../../src/store/menu.rs#L40-L81); [src/store.rs:177–210](../../src/store.rs#L177-L210); [src/store.rs:113–127](../../src/store.rs#L113-L127); [src/timer.rs:601–618](../../src/timer.rs#L601-L618); [src/timer.rs:907–935](../../src/timer.rs#L907-L935); [src/timer.rs:198–240](../../src/timer.rs#L198-L240) |
+| 4 | Rex → Poppo.app | Report a status change | Observed: [src/rex/stream.rs:106–172](../../src/rex/stream.rs#L106-L172); [src/rex/stream.rs:298–325](../../src/rex/stream.rs#L298-L325); [src/rex/stream.rs:444–465](../../src/rex/stream.rs#L444-L465); [src/rex/stream.rs:66–104](../../src/rex/stream.rs#L66-L104); [src/rex/stream.rs:368–392](../../src/rex/stream.rs#L368-L392) |
+| 5 | Poppo.app → state.json | Update working intervals | Observed: [src/store.rs:144–165](../../src/store.rs#L144-L165); [src/timer/attention.rs:260–310](../../src/timer/attention.rs#L260-L310); [src/store/menu.rs:40–81](../../src/store/menu.rs#L40-L81); [src/store.rs:192–225](../../src/store.rs#L192-L225); [src/store.rs:113–139](../../src/store.rs#L113-L139); [src/timer.rs:643–661](../../src/timer.rs#L643-L661); [src/timer.rs:1036–1060](../../src/timer.rs#L1036-L1060); [src/timer/ongoing.rs:181–257](../../src/timer/ongoing.rs#L181-L257); [src/timer.rs:992–1034](../../src/timer.rs#L992-L1034); [src/timer.rs:233–276](../../src/timer.rs#L233-L276) |
 | | | **End block** | |
-| 6 | Mac user → Poppo.app | Finish and save the session | Observed: [src/main.rs:103–113](../../src/main.rs#L103-L113); [src/main.rs:189–211](../../src/main.rs#L189-L211); [src/app.rs:203–217](../../src/app.rs#L203-L217); [src/controls.rs:62–74](../../src/controls.rs#L62-L74) |
-| 7 | Poppo.app → state.json | Close intervals and save history | Observed: [src/store.rs:129–150](../../src/store.rs#L129-L150); [src/store/menu.rs:40–81](../../src/store/menu.rs#L40-L81); [src/store.rs:177–210](../../src/store.rs#L177-L210); [src/store.rs:113–127](../../src/store.rs#L113-L127); [src/timer.rs:601–618](../../src/timer.rs#L601-L618); [src/timer.rs:907–935](../../src/timer.rs#L907-L935); [src/timer.rs:198–240](../../src/timer.rs#L198-L240) |
+| 6 | Mac user → Poppo.app | End early | Observed: [src/main.rs:124–134](../../src/main.rs#L124-L134); [src/main.rs:221–244](../../src/main.rs#L221-L244); [src/app.rs:229–244](../../src/app.rs#L229-L244); [src/controls.rs:62–74](../../src/controls.rs#L62-L74) |
+| 7 | Poppo.app → state.json | Close intervals and save history | Observed: [src/store.rs:144–165](../../src/store.rs#L144-L165); [src/timer/attention.rs:260–310](../../src/timer/attention.rs#L260-L310); [src/store/menu.rs:40–81](../../src/store/menu.rs#L40-L81); [src/store.rs:192–225](../../src/store.rs#L192-L225); [src/store.rs:113–139](../../src/store.rs#L113-L139); [src/timer.rs:643–661](../../src/timer.rs#L643-L661); [src/timer.rs:1036–1060](../../src/timer.rs#L1036-L1060); [src/timer/ongoing.rs:181–257](../../src/timer/ongoing.rs#L181-L257); [src/timer.rs:992–1034](../../src/timer.rs#L992-L1034); [src/timer.rs:233–276](../../src/timer.rs#L233-L276) |
 
 ## Your task
 

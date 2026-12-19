@@ -93,8 +93,19 @@ fn collect(
 ) {
     result.observed = true;
     for record in snapshot.records {
-        if let Some(w) = record.observation(&session.session_id, block, since, true) {
+        if let Some(mut w) = record.observation(&session.session_id, block, since, true) {
             if record.state != "working" {
+                // Preserve the actual order of requests and completions across a break.
+                // The timer clamps these to its own segment after processing the handoff.
+                if let Some(reported) = record.reported_ms() {
+                    w.at_ms = w.at_ms.min(reported);
+                }
+                if matches!(record.state.as_str(), "blocked" | "error") {
+                    result.panes.insert(block.to_owned(), text(pane));
+                    result
+                        .sessions
+                        .insert(session.session_id.clone(), text(&session.label));
+                }
                 result.reports.push((w, record.report_state()));
                 continue;
             }

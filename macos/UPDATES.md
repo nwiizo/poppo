@@ -3,7 +3,7 @@
 Publish one universal ZIP to [GitHub Releases](https://github.com/nwiizo/poppo/releases).
 The Homebrew cask installs that ZIP and links the CLI to the executable in Poppo.app.
 Sparkle downloads the same file for users who enable automatic updates. Poppo
-v0.1.2 uses an ad hoc app signature without Apple notarization. Both distribution
+v0.1.3 uses an ad hoc app signature without Apple notarization. Both distribution
 methods below require the original Sparkle key to sign the ZIP and feed.
 
 The [release skill](../.agents/skills/poppo-release/SKILL.md) describes what to

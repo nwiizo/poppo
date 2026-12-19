@@ -11,7 +11,9 @@ body{padding:12px 16px 9px;min-height:100vh}
 h2{font-size:12px;font-weight:600;color:var(--muted);margin:10px 6px 5px}
 section{background:var(--card);box-shadow:var(--lift);border-radius:18px;padding:1px 13px}
 section>label,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-section>label,.appearance{min-height:36px}
+section>label,.appearance{min-height:32px}
+.limits{min-height:34px;border-top:1px solid var(--line);font-size:12px}
+.limits input{width:54px;text-align:center;padding:3px}
 section>*+label{border-top:1px solid var(--line)}
 select{max-width:190px;min-width:106px;padding:3px 7px;font-size:12px;background:var(--soft)}
 output{width:38px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
@@ -68,6 +70,12 @@ button:hover{background:var(--solid);filter:brightness(.9)}
 <label><span data-en="Working activity">稼働の記録</span><select id="scope"></select></label>
 <label><span data-en="Start focus on agent launch or activity">エージェントの起動・稼働で集中を開始</span><input type="checkbox" id="auto_start"></label>
 <label><span data-en="Stop after focus if no activity was recorded">稼働記録がなければ集中終了時に停止</span><input type="checkbox" id="stop_if_idle"></label>
+<label><span data-en="Wait for activity after breaks">休憩後は稼働を待って集中を開始</span><input type="checkbox" id="resume_on_work"></label>
+<div class="row limits">
+  <span data-en="Hints (0 = off)">目安（0でオフ）</span>
+  <label><span data-en="Agents">並列数</span> <input type="number" min="0" max="100" id="parallel_limit"></label>
+  <label><span data-en="Minutes">継続分数</span> <input type="number" min="0" max="1440" id="long_run_minutes"></label>
+</div>
 </section>
 <footer><span id="notice" role="status"></span><button id="loginItems" hidden data-en="Login Items">ログイン項目を開く</button><button id="done" data-en="Done">完了</button></footer>
 <script>
@@ -157,7 +165,14 @@ window.receive=data=>{
   renderUpdates();
   if(langChanged||scopeChanged)scopes();
   $('language').value=config.language;
-  $('auto_focus').checked=config.auto_focus;
+  $('resume_on_work').checked=!!config.resume_on_work;
+  $('resume_on_work').disabled=config.scope==='off';
+  $('auto_focus').disabled=!!config.resume_on_work&&config.scope!=='off';
+  $('auto_focus').checked=config.auto_focus&&!$('auto_focus').disabled;
+  for(const id of ['parallel_limit','long_run_minutes']){
+    if(document.activeElement!==$(id))$(id).value=config[id]??0;
+    $(id).disabled=config.scope==='off';
+  }
   for(const id of ['auto_start','stop_if_idle']){
     $(id).checked=config[id];
     $(id).disabled=config.scope==='off';
@@ -176,7 +191,12 @@ for(const choice of document.querySelectorAll('input[name=appearance]')){
   choice.onchange=()=>send('appearance',{value:choice.value});
 }
 $('language').onchange=()=>act('language',{language:$('language').value});
-for(const id of ['auto_focus','auto_start','stop_if_idle'])$(id).onchange=()=>act('settings',{[id]:$(id).checked});
+for(const id of ['auto_focus','auto_start','stop_if_idle','resume_on_work'])$(id).onchange=()=>act('settings',{[id]:$(id).checked});
+for(const id of ['parallel_limit','long_run_minutes'])$(id).onchange=()=>{
+  const el=$(id);
+  if(!el.value||!el.checkValidity()){el.value=config[id]??0;return}
+  act('settings',{[id]:Number(el.value)});
+};
 $('scope').onchange=()=>act('track',{scope:$('scope').value});
 $('done').onclick=()=>send('closesettings');
 document.addEventListener('keydown',e=>{

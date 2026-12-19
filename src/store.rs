@@ -112,19 +112,34 @@ fn capture_titles(state: &State, sample: &mut Agents, since: i64) {
 
 #[cfg(target_os = "macos")]
 pub fn agent_launched(origin: crate::timer::Origin, reported: Option<i64>) -> Result<Option<i64>> {
+    agent_launched_in(&data_dir()?, origin, reported)
+}
+
+#[cfg(target_os = "macos")]
+fn agent_launched_in(
+    dir: &Path,
+    origin: crate::timer::Origin,
+    reported: Option<i64>,
+) -> Result<Option<i64>> {
     // Recheck preferences and timer together under the CLI's lock. A launch
     // must never toggle or replace a timer started by a competing action.
     let mut started = None;
-    transaction(|state, now| {
+    transaction_in(dir, |state, now| {
+        // A Rex event can arrive between the deadline and the next menu poll.
+        // Persist the transition even when the event itself is rejected.
+        let expired = state.expire(now)?;
         let changed = state.start_for_agent(&origin.session_id, reported, now)?;
         if changed && let Some(timer) = &mut state.timer {
             timer.timeline.origin = Some(origin);
         }
         started = changed.then_some(now);
-        Ok((false, changed))
+        Ok((expired, changed))
     })?;
     Ok(started)
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod launch_tests;
 
 #[cfg(target_os = "macos")]
 pub fn record_event(
@@ -144,7 +159,7 @@ fn record(scope: &str, since: i64, sample: Agents, source: Source) -> Result<()>
         if current.scope() != scope {
             return Ok((false, false));
         }
-        Ok((false, current.observe(since, sample, source, now)))
+        Ok((false, current.try_observe(since, sample, source, now)?))
     })?;
     Ok(())
 }

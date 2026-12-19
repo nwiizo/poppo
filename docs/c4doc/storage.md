@@ -18,7 +18,7 @@ flowchart TB
     n_mac["macOS #91;Software system#93; — Manages login items and their approval."]:::observed
     subgraph b_poppo["Poppo [Software system]"]
     n_app["Poppo.app #91;Container#93; / Rust — Runs as a menu bar app or a CLI command."]:::observed
-    n_state["state.json #91;Container#93; / JSON — Keeps settings#44; the current timer and past sessions."]:::observed
+    n_state["state.json #91;Container#93; / JSON — Keeps settings#44; the timer#44; past sessions#44; pending requests and unreviewed work."]:::observed
     n_log["poppo.jsonl #91;Container#93; / JSON Lines — Stores rotating diagnostic events."]:::observed
     end
     n_user -->|"Controls the timer #91;Menu bar or CLI#93;"| n_app
@@ -39,6 +39,8 @@ The CLI link points to the executable inside Poppo.app. A timer command and the 
 
 When you browse earlier sessions, the panel uses its in-memory copy of the history. The menu bar checks for changes every second. After a file change or a timer deadline, it reads the latest state under the same lock as the CLI.
 
+History and poppo report group finished timers by local end date. A quarter returns daily totals and Rex session times. Select a day to load its entries. Poppo merges overlapping runs within each Rex session ID and keeps unmeasured observations separate.
+
 With automatic updates enabled, Poppo waits to restart until it has observed 15 seconds without a timer or open window. Pausing a timer keeps it in place. A gap longer than two seconds between observations restarts the wait.
 
 Only the running app subscribes to Rex events. A CLI command can request a scan. macOS manages the separate option to open Poppo at login on macOS 13 or later.
@@ -49,21 +51,21 @@ The diagnostic log in ~/Library/Logs/Poppo contains timestamps, versions and eve
 
 | Name | Kind | Technology | Responsibility | Evidence |
 | --- | --- | --- | --- | --- |
-| Mac user | Person | — | Controls focus sessions and checks activity. | Observed: [src/main.rs:248–298](../../src/main.rs#L248-L298); [src/timer.rs:971–1004](../../src/timer.rs#L971-L1004); [src/timer/timeline.rs:28–55](../../src/timer/timeline.rs#L28-L55); [src/main.rs:189–211](../../src/main.rs#L189-L211); [src/controls.rs:62–74](../../src/controls.rs#L62-L74) |
-| Poppo.app | Container | Rust | Runs as a menu bar app or a CLI command. | Observed: [src/main.rs:103–113](../../src/main.rs#L103-L113); [src/app.rs:203–217](../../src/app.rs#L203-L217); [src/main.rs:189–211](../../src/main.rs#L189-L211); [src/app.rs:262–280](../../src/app.rs#L262-L280); [src/app.rs:395–421](../../src/app.rs#L395-L421); [src/updates.rs:68–81](../../src/updates.rs#L68-L81); [src/updates.rs:162–173](../../src/updates.rs#L162-L173) |
-| state.json | Container | JSON | Keeps settings, the current timer and past sessions. | Observed: [src/timer.rs:539–552](../../src/timer.rs#L539-L552); [src/store.rs:25–53](../../src/store.rs#L25-L53); [src/store.rs:177–210](../../src/store.rs#L177-L210) |
+| Mac user | Person | — | Controls focus sessions and checks activity. | Observed: [src/main.rs:282–346](../../src/main.rs#L282-L346); [src/timer/history.rs:123–217](../../src/timer/history.rs#L123-L217); [src/timer/workload.rs:26–100](../../src/timer/workload.rs#L26-L100); [src/timer/timeline.rs:28–55](../../src/timer/timeline.rs#L28-L55); [src/main.rs:221–244](../../src/main.rs#L221-L244); [src/controls.rs:62–74](../../src/controls.rs#L62-L74) |
+| Poppo.app | Container | Rust | Runs as a menu bar app or a CLI command. | Observed: [src/main.rs:124–134](../../src/main.rs#L124-L134); [src/app.rs:229–244](../../src/app.rs#L229-L244); [src/main.rs:221–244](../../src/main.rs#L221-L244); [src/app.rs:288–306](../../src/app.rs#L288-L306); [src/app.rs:422–448](../../src/app.rs#L422-L448); [src/updates.rs:68–81](../../src/updates.rs#L68-L81); [src/updates.rs:162–173](../../src/updates.rs#L162-L173) |
+| state.json | Container | JSON | Keeps settings, the timer, past sessions, pending requests and unreviewed work. | Observed: [src/timer.rs:577–592](../../src/timer.rs#L577-L592); [src/timer/saved\_config.rs:1–50](../../src/timer/saved_config.rs#L1-L50); [src/timer/attention.rs:6–48](../../src/timer/attention.rs#L6-L48); [src/store.rs:25–53](../../src/store.rs#L25-L53); [src/store.rs:192–225](../../src/store.rs#L192-L225) |
 | poppo.jsonl | Container | JSON Lines | Stores rotating diagnostic events. | Observed: [src/diagnostics.rs:15–55](../../src/diagnostics.rs#L15-L55) |
-| Rex | Software system | — | Reports agent activity in local and remote panes. | Observed: [src/rex/stream.rs:219–241](../../src/rex/stream.rs#L219-L241); [src/rex/stream.rs:273–302](../../src/rex/stream.rs#L273-L302); [src/rex/stream.rs:306–329](../../src/rex/stream.rs#L306-L329) |
+| Rex | Software system | — | Reports agent activity in local and remote panes. | Observed: [src/rex/stream.rs:217–238](../../src/rex/stream.rs#L217-L238); [src/rex/stream.rs:271–300](../../src/rex/stream.rs#L271-L300); [src/rex/stream.rs:304–322](../../src/rex/stream.rs#L304-L322) |
 | macOS | Software system | — | Manages login items and their approval. | Observed: [src/login.rs:16–54](../../src/login.rs#L16-L54) |
 
 ## Relationships
 
 | From → To | Interaction | Technology | Evidence |
 | --- | --- | --- | --- |
-| Mac user → Poppo.app | Controls the timer | Menu bar or CLI | Observed: [src/main.rs:103–113](../../src/main.rs#L103-L113); [src/main.rs:189–211](../../src/main.rs#L189-L211); [src/app.rs:203–217](../../src/app.rs#L203-L217); [src/controls.rs:62–74](../../src/controls.rs#L62-L74) |
-| Poppo.app → state.json | Reads and saves sessions | File lock and atomic replacement | Observed: [src/store.rs:129–150](../../src/store.rs#L129-L150); [src/store/menu.rs:40–81](../../src/store/menu.rs#L40-L81); [src/store.rs:177–210](../../src/store.rs#L177-L210); [src/store.rs:113–127](../../src/store.rs#L113-L127); [src/timer.rs:601–618](../../src/timer.rs#L601-L618); [src/timer.rs:907–935](../../src/timer.rs#L907-L935); [src/timer.rs:198–240](../../src/timer.rs#L198-L240) |
-| Poppo.app → Rex | Subscribes to pane events | rex events --json | Observed: [src/controls.rs:87–95](../../src/controls.rs#L87-L95); [src/controls.rs:145–154](../../src/controls.rs#L145-L154); [src/rex/stream.rs:219–241](../../src/rex/stream.rs#L219-L241); [src/rex/stream.rs:273–302](../../src/rex/stream.rs#L273-L302); [src/rex/stream.rs:306–329](../../src/rex/stream.rs#L306-L329) |
-| Poppo.app → poppo.jsonl | Logs startup and failures | Append and rotate | Observed: [src/app.rs:350–364](../../src/app.rs#L350-L364); [src/diagnostics.rs:15–55](../../src/diagnostics.rs#L15-L55) |
+| Mac user → Poppo.app | Controls the timer | Menu bar or CLI | Observed: [src/main.rs:124–134](../../src/main.rs#L124-L134); [src/main.rs:221–244](../../src/main.rs#L221-L244); [src/app.rs:229–244](../../src/app.rs#L229-L244); [src/controls.rs:62–74](../../src/controls.rs#L62-L74) |
+| Poppo.app → state.json | Reads and saves sessions | File lock and atomic replacement | Observed: [src/store.rs:144–165](../../src/store.rs#L144-L165); [src/timer/attention.rs:260–310](../../src/timer/attention.rs#L260-L310); [src/store/menu.rs:40–81](../../src/store/menu.rs#L40-L81); [src/store.rs:192–225](../../src/store.rs#L192-L225); [src/store.rs:113–139](../../src/store.rs#L113-L139); [src/timer.rs:643–661](../../src/timer.rs#L643-L661); [src/timer.rs:1036–1060](../../src/timer.rs#L1036-L1060); [src/timer/ongoing.rs:181–257](../../src/timer/ongoing.rs#L181-L257); [src/timer.rs:992–1034](../../src/timer.rs#L992-L1034); [src/timer.rs:233–276](../../src/timer.rs#L233-L276) |
+| Poppo.app → Rex | Subscribes to pane events | rex events --json | Observed: [src/controls.rs:87–95](../../src/controls.rs#L87-L95); [src/controls.rs:145–154](../../src/controls.rs#L145-L154); [src/rex/stream.rs:217–238](../../src/rex/stream.rs#L217-L238); [src/rex/stream.rs:271–300](../../src/rex/stream.rs#L271-L300); [src/rex/stream.rs:304–322](../../src/rex/stream.rs#L304-L322) |
+| Poppo.app → poppo.jsonl | Logs startup and failures | Append and rotate | Observed: [src/app.rs:376–390](../../src/app.rs#L376-L390); [src/diagnostics.rs:15–55](../../src/diagnostics.rs#L15-L55) |
 | Poppo.app → macOS | Manages launch at login | SMAppService | Observed: [src/login.rs:16–54](../../src/login.rs#L16-L54) |
 
 ## Your task

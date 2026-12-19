@@ -17,8 +17,8 @@ A null `timer` means idle. A timer with null `since_ms` is paused. Preserve the 
 | Count up | `poppo start --flow` | Continues until the user finishes. |
 | Pause, stop for now, 止めて, ストップ | `poppo pause` | Keeps elapsed time and agent history. Leave a paused timer alone. |
 | Resume, 再開 | `poppo resume` | Continues the paused timer. |
-| Finish and save, 終了して保存 | `poppo stop` | Saves elapsed time and returns to idle without counting a completion. |
-| Mark complete, 完走にする | `poppo complete` | Counts one completion and begins a break. |
+| End early, 途中終了 | `poppo stop` | Logs elapsed time and returns to idle without counting a completion. |
+| Finish & take a break, 完走して休憩 | `poppo complete` | Logs elapsed time, counts one completion and starts a break. |
 | Take a break | `poppo break` or `poppo break --long` | Starts a short or long break when idle. |
 | Review results | `poppo review` | Starts a review timer. |
 
@@ -33,21 +33,28 @@ Read `poppo settings` before changing preferences. Change only the requested val
 - **Open the app at login** — check `poppo login`, then use `poppo login on` or `poppo login off` on macOS 13 or later. An `approval` result requires consent in macOS Login Items. This is independent of starting a focus timer.
 - **Start focus on Rex activity** — `poppo settings --auto-start true` responds to a supported agent launch or a transition into Working when idle. It requires tracking. It leaves existing timers alone.
 - **Stop after an empty focus round** — `poppo settings --stop-if-idle true` saves a timed-out round and skips the break when tracking recorded no Working activity. This includes failed observations. Check `stopped_idle` and coverage before explaining the result.
-- **Start focus after a break** — `poppo settings --auto-focus true`. Pass `false` to disable any of these three timer options.
+- **Start focus after a break** — `poppo settings --auto-focus true`. With tracking enabled, `poppo settings --resume-on-work true` takes precedence and waits for confirmed Working activity. A null timer with `attention.awaiting` is waiting. Preserve this preference unless asked to change it.
+- **Activity hints** — `poppo settings --parallel-limit 3 --long-run-minutes 45` highlights limits in Rex. Each defaults to zero (off). `poppo quiet on` hides activity for this Focus or Flow timer and keeps recording.
 - **Timing and sound** — `poppo settings --focus 25 --short 5 --long 15 --every 5`, `poppo sound 30` for focus and Flow, `poppo sound 0 --breaks` for silent break ticking. Tick volume is separate from the cuckoo cues.
 - **Language** — `poppo language en` or `poppo language ja`.
 
 ## Report sessions
 
+Use `poppo handoff --json` for pending decisions and reviews. Check `unknown` before treating a request as current. A pane can be unavailable. Preserve its recorded name and exact session and block IDs. Use `poppo handoff --markdown` to export a handoff. Include only links provided for this completion, with `poppo evidence ID HTTPS_URL`. Avoid credentials or signed URLs. Use `reviews[].id` and run `poppo reviewed ID` only when the user confirms the review. Opening a pane or attaching a link does not establish a successful test or review.
+
+If the user explicitly asks to end Focus or Flow and begin a review, read the current `timer.started_ms` and use `poppo switch-review STARTED_MS`. A changed timer rejects the switch. Count review time once per timer. For daily and quarterly reports, `workload.by_active` groups elapsed and waiting milliseconds by active count. Overlapping waits count once. Report `unknown_ms` separately. Its `partial_by_active` breakdown covers observed counts while other hosts were unavailable. Never add it to the total again.
+
 For diagnostics, `poppo logs` prints the JSON Lines file path. It contains app events and excludes task names. Use reports for work history. Keep local state and logs out of public repositories.
 
 Use `poppo report --json` for today's finished entries. For a specific local end date, use `poppo report --date YYYY-MM-DD --json`. A session spanning midnight belongs to the day it ended.
+
+For calendar quarters, use `poppo report --quarter YYYY-Q4 --json` with Q1 through Q4. Read `days` for daily totals and request a date for its detailed entries. For time by Rex session, use the daily or quarterly `sessions` array. Group by `session_id`, including the remote suffix. Each `active_ms` counts overlapping work only once within that session during finished Focus and Flow timers. Different sessions can overlap. Preserve `null` as unknown and label partial totals as lower bounds. Mention `sessions_incomplete` when true.
 
 - Current timer only — `poppo status --markdown`.
 - Today's finished sessions and the current timer — `poppo report --markdown`.
 - Finished sessions for a specific day — `poppo report --date YYYY-MM-DD --markdown`.
 - One session — `poppo report --markdown --started-ms STARTED_MS`.
-- Copy on request — `poppo copy`, optionally with either `--date` or `--started-ms`. Reports can include pane names and work titles.
+- Copy on request — `poppo copy`, optionally with one of `--date`, `--quarter` or `--started-ms`. Reports can include pane names and work titles.
 
 Use `timeline.origin` for the trigger, `pauses` for interruptions, `waits` for input or approval, and `gaps` for missed observations by host. An empty host denotes this Mac. A false `resolved` means resolution was unconfirmed. The most recent `changes` compare states across a pause and may miss intermediate transitions. Keep missing historical details unknown.
 

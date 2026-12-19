@@ -29,21 +29,21 @@
         "sources": [
           {
             "path": "src/main.rs",
-            "start_line": 103,
-            "end_line": 113,
-            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
+            "start_line": 124,
+            "end_line": 134,
+            "sha256": "d333cb4029f5b3ea7efa526fb7c5c782fc79de58c273e7cb337935fb69601c27"
           },
           {
             "path": "src/timer.rs",
-            "start_line": 198,
-            "end_line": 240,
-            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
+            "start_line": 233,
+            "end_line": 276,
+            "sha256": "2e1c6d47cee7b4c4e177473cf1ef5a1158c04c27963dda12b9a7181e18a6d235"
           },
           {
             "path": "src/timer.rs",
-            "start_line": 907,
-            "end_line": 935,
-            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
+            "start_line": 992,
+            "end_line": 1034,
+            "sha256": "2e1c6d47cee7b4c4e177473cf1ef5a1158c04c27963dda12b9a7181e18a6d235"
           }
         ]
       }
@@ -58,33 +58,39 @@
         "sources": [
           {
             "path": "src/main.rs",
-            "start_line": 248,
-            "end_line": 298,
-            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
+            "start_line": 282,
+            "end_line": 346,
+            "sha256": "d333cb4029f5b3ea7efa526fb7c5c782fc79de58c273e7cb337935fb69601c27"
           },
           {
-            "path": "src/timer.rs",
-            "start_line": 971,
-            "end_line": 1004,
-            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
+            "path": "src/timer/history.rs",
+            "start_line": 123,
+            "end_line": 217,
+            "sha256": "499b82e7a4c7c2cd3a8c388f37d609268cb7ec78f115a67a6887079ebf1b505b"
+          },
+          {
+            "path": "src/timer/workload.rs",
+            "start_line": 26,
+            "end_line": 100,
+            "sha256": "6b3975899399e7dc11ba1f8b3d3e3e0cebc1c9834b0d2461e3a9eac16f45fd6d"
           },
           {
             "path": "src/timer/timeline.rs",
             "start_line": 28,
             "end_line": 55,
-            "sha256": "47b09821fb3b8c2e483f5bc833664de963a1a2dcf3ab4ad1469d7f22ced90b10"
+            "sha256": "40ea3b333b104d240a5d13f20c45afb8eeeb1a0b4dd765875c000df329eae7f6"
           },
           {
             "path": "src/main.rs",
-            "start_line": 189,
-            "end_line": 211,
-            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
+            "start_line": 221,
+            "end_line": 244,
+            "sha256": "d333cb4029f5b3ea7efa526fb7c5c782fc79de58c273e7cb337935fb69601c27"
           },
           {
             "path": "src/controls.rs",
             "start_line": 62,
             "end_line": 74,
-            "sha256": "d167202627ce127da8ca3f5a1fa0c99cf288e3aca2c34747c465f97cfbfa0d14"
+            "sha256": "a1d37e6c5c39598f8be267f7fad0158d66f2a091fed45e5acce0041ba4a78e4b"
           }
         ]
       }
@@ -99,21 +105,21 @@
         "sources": [
           {
             "path": "src/rex/stream.rs",
-            "start_line": 219,
-            "end_line": 241,
-            "sha256": "650b4d03b3179780121f89fb96b64b3c536ad18d2e6d09775dfeeb270762287c"
+            "start_line": 217,
+            "end_line": 238,
+            "sha256": "2f3d7a83b19193b0a49017fa8e19aafe9cd1c542fc710763c7c5dce6cfe60d0a"
           },
           {
             "path": "src/rex/stream.rs",
-            "start_line": 273,
-            "end_line": 302,
-            "sha256": "650b4d03b3179780121f89fb96b64b3c536ad18d2e6d09775dfeeb270762287c"
+            "start_line": 271,
+            "end_line": 300,
+            "sha256": "2f3d7a83b19193b0a49017fa8e19aafe9cd1c542fc710763c7c5dce6cfe60d0a"
           },
           {
             "path": "src/rex/stream.rs",
-            "start_line": 306,
-            "end_line": 329,
-            "sha256": "650b4d03b3179780121f89fb96b64b3c536ad18d2e6d09775dfeeb270762287c"
+            "start_line": 304,
+            "end_line": 322,
+            "sha256": "2f3d7a83b19193b0a49017fa8e19aafe9cd1c542fc710763c7c5dce6cfe60d0a"
           }
         ]
       }
@@ -147,45 +153,45 @@
         "sources": [
           {
             "path": "src/main.rs",
-            "start_line": 103,
-            "end_line": 113,
-            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
+            "start_line": 124,
+            "end_line": 134,
+            "sha256": "d333cb4029f5b3ea7efa526fb7c5c782fc79de58c273e7cb337935fb69601c27"
           },
           {
             "path": "src/app.rs",
-            "start_line": 203,
-            "end_line": 217,
-            "sha256": "5cd8792be8936fc5fa79be5536da4ec093d982f50f97b6a90e4db70737ec4ff5"
+            "start_line": 229,
+            "end_line": 244,
+            "sha256": "76ffd389915e3e418d2f7702d653354abfe555a33d4d2cf304b3fcc425887e59"
           },
           {
             "path": "src/main.rs",
-            "start_line": 189,
-            "end_line": 211,
-            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
+            "start_line": 221,
+            "end_line": 244,
+            "sha256": "d333cb4029f5b3ea7efa526fb7c5c782fc79de58c273e7cb337935fb69601c27"
           },
           {
             "path": "src/app.rs",
-            "start_line": 262,
-            "end_line": 280,
-            "sha256": "5cd8792be8936fc5fa79be5536da4ec093d982f50f97b6a90e4db70737ec4ff5"
+            "start_line": 288,
+            "end_line": 306,
+            "sha256": "76ffd389915e3e418d2f7702d653354abfe555a33d4d2cf304b3fcc425887e59"
           },
           {
             "path": "src/app.rs",
-            "start_line": 395,
-            "end_line": 421,
-            "sha256": "5cd8792be8936fc5fa79be5536da4ec093d982f50f97b6a90e4db70737ec4ff5"
+            "start_line": 422,
+            "end_line": 448,
+            "sha256": "76ffd389915e3e418d2f7702d653354abfe555a33d4d2cf304b3fcc425887e59"
           },
           {
             "path": "src/updates.rs",
             "start_line": 68,
             "end_line": 81,
-            "sha256": "90f9f41077531b642466663c61d565a4da1276fa4da833ab6f3b5b242afe017f"
+            "sha256": "4468c98de94cbda47f7f94616450f9bfe8ad155760f3981966d9c4682e6c973a"
           },
           {
             "path": "src/updates.rs",
             "start_line": 162,
             "end_line": 173,
-            "sha256": "90f9f41077531b642466663c61d565a4da1276fa4da833ab6f3b5b242afe017f"
+            "sha256": "4468c98de94cbda47f7f94616450f9bfe8ad155760f3981966d9c4682e6c973a"
           }
         ]
       }
@@ -195,28 +201,40 @@
       "kind": "container",
       "parent": "poppo",
       "name": "state.json",
-      "description": "Keeps settings, the current timer and past sessions.",
+      "description": "Keeps settings, the timer, past sessions, pending requests and unreviewed work.",
       "technology": "JSON",
       "evidence": {
         "status": "observed",
         "sources": [
           {
             "path": "src/timer.rs",
-            "start_line": 539,
-            "end_line": 552,
-            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
+            "start_line": 577,
+            "end_line": 592,
+            "sha256": "2e1c6d47cee7b4c4e177473cf1ef5a1158c04c27963dda12b9a7181e18a6d235"
+          },
+          {
+            "path": "src/timer/saved_config.rs",
+            "start_line": 1,
+            "end_line": 50,
+            "sha256": "f3d6f1afe86a4ddfa8aa1ed0b98760e186b8dc2f2aa8ca4a8cfd2d4cf4820617"
+          },
+          {
+            "path": "src/timer/attention.rs",
+            "start_line": 6,
+            "end_line": 48,
+            "sha256": "399f1e355ac2e5ad78d15ba59cd408b12ad1d686c415a80d8b15bef3f71d4e70"
           },
           {
             "path": "src/store.rs",
             "start_line": 25,
             "end_line": 53,
-            "sha256": "8a4167b6fe0f43fd6bc0acd5babcac45379293d067047851c250e03cc05cf202"
+            "sha256": "7b0a6259971c52213bcf28a4c387c633a1b4909e0d4294cffa30a66c5b2b643d"
           },
           {
             "path": "src/store.rs",
-            "start_line": 177,
-            "end_line": 210,
-            "sha256": "8a4167b6fe0f43fd6bc0acd5babcac45379293d067047851c250e03cc05cf202"
+            "start_line": 192,
+            "end_line": 225,
+            "sha256": "7b0a6259971c52213bcf28a4c387c633a1b4909e0d4294cffa30a66c5b2b643d"
           }
         ]
       }
@@ -253,27 +271,27 @@
         "sources": [
           {
             "path": "src/main.rs",
-            "start_line": 103,
-            "end_line": 113,
-            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
+            "start_line": 124,
+            "end_line": 134,
+            "sha256": "d333cb4029f5b3ea7efa526fb7c5c782fc79de58c273e7cb337935fb69601c27"
           },
           {
             "path": "src/main.rs",
-            "start_line": 189,
-            "end_line": 211,
-            "sha256": "cb602ae9eece12568d8beed2741a1fb78cbac8cea10c96c022e952d8cffb786f"
+            "start_line": 221,
+            "end_line": 244,
+            "sha256": "d333cb4029f5b3ea7efa526fb7c5c782fc79de58c273e7cb337935fb69601c27"
           },
           {
             "path": "src/app.rs",
-            "start_line": 203,
-            "end_line": 217,
-            "sha256": "5cd8792be8936fc5fa79be5536da4ec093d982f50f97b6a90e4db70737ec4ff5"
+            "start_line": 229,
+            "end_line": 244,
+            "sha256": "76ffd389915e3e418d2f7702d653354abfe555a33d4d2cf304b3fcc425887e59"
           },
           {
             "path": "src/controls.rs",
             "start_line": 62,
             "end_line": 74,
-            "sha256": "d167202627ce127da8ca3f5a1fa0c99cf288e3aca2c34747c465f97cfbfa0d14"
+            "sha256": "a1d37e6c5c39598f8be267f7fad0158d66f2a091fed45e5acce0041ba4a78e4b"
           }
         ]
       }
@@ -291,31 +309,31 @@
             "path": "src/controls.rs",
             "start_line": 87,
             "end_line": 95,
-            "sha256": "d167202627ce127da8ca3f5a1fa0c99cf288e3aca2c34747c465f97cfbfa0d14"
+            "sha256": "a1d37e6c5c39598f8be267f7fad0158d66f2a091fed45e5acce0041ba4a78e4b"
           },
           {
             "path": "src/controls.rs",
             "start_line": 145,
             "end_line": 154,
-            "sha256": "d167202627ce127da8ca3f5a1fa0c99cf288e3aca2c34747c465f97cfbfa0d14"
+            "sha256": "a1d37e6c5c39598f8be267f7fad0158d66f2a091fed45e5acce0041ba4a78e4b"
           },
           {
             "path": "src/rex/stream.rs",
-            "start_line": 219,
-            "end_line": 241,
-            "sha256": "650b4d03b3179780121f89fb96b64b3c536ad18d2e6d09775dfeeb270762287c"
+            "start_line": 217,
+            "end_line": 238,
+            "sha256": "2f3d7a83b19193b0a49017fa8e19aafe9cd1c542fc710763c7c5dce6cfe60d0a"
           },
           {
             "path": "src/rex/stream.rs",
-            "start_line": 273,
-            "end_line": 302,
-            "sha256": "650b4d03b3179780121f89fb96b64b3c536ad18d2e6d09775dfeeb270762287c"
+            "start_line": 271,
+            "end_line": 300,
+            "sha256": "2f3d7a83b19193b0a49017fa8e19aafe9cd1c542fc710763c7c5dce6cfe60d0a"
           },
           {
             "path": "src/rex/stream.rs",
-            "start_line": 306,
-            "end_line": 329,
-            "sha256": "650b4d03b3179780121f89fb96b64b3c536ad18d2e6d09775dfeeb270762287c"
+            "start_line": 304,
+            "end_line": 322,
+            "sha256": "2f3d7a83b19193b0a49017fa8e19aafe9cd1c542fc710763c7c5dce6cfe60d0a"
           }
         ]
       }
@@ -331,21 +349,33 @@
         "sources": [
           {
             "path": "src/rex/stream.rs",
-            "start_line": 108,
-            "end_line": 173,
-            "sha256": "650b4d03b3179780121f89fb96b64b3c536ad18d2e6d09775dfeeb270762287c"
+            "start_line": 106,
+            "end_line": 172,
+            "sha256": "2f3d7a83b19193b0a49017fa8e19aafe9cd1c542fc710763c7c5dce6cfe60d0a"
           },
           {
             "path": "src/rex/stream.rs",
-            "start_line": 300,
-            "end_line": 332,
-            "sha256": "650b4d03b3179780121f89fb96b64b3c536ad18d2e6d09775dfeeb270762287c"
+            "start_line": 298,
+            "end_line": 325,
+            "sha256": "2f3d7a83b19193b0a49017fa8e19aafe9cd1c542fc710763c7c5dce6cfe60d0a"
           },
           {
             "path": "src/rex/stream.rs",
-            "start_line": 378,
-            "end_line": 400,
-            "sha256": "650b4d03b3179780121f89fb96b64b3c536ad18d2e6d09775dfeeb270762287c"
+            "start_line": 444,
+            "end_line": 465,
+            "sha256": "2f3d7a83b19193b0a49017fa8e19aafe9cd1c542fc710763c7c5dce6cfe60d0a"
+          },
+          {
+            "path": "src/rex/stream.rs",
+            "start_line": 66,
+            "end_line": 104,
+            "sha256": "2f3d7a83b19193b0a49017fa8e19aafe9cd1c542fc710763c7c5dce6cfe60d0a"
+          },
+          {
+            "path": "src/rex/stream.rs",
+            "start_line": 368,
+            "end_line": 392,
+            "sha256": "2f3d7a83b19193b0a49017fa8e19aafe9cd1c542fc710763c7c5dce6cfe60d0a"
           }
         ]
       }
@@ -361,9 +391,15 @@
         "sources": [
           {
             "path": "src/store.rs",
-            "start_line": 129,
-            "end_line": 150,
-            "sha256": "8a4167b6fe0f43fd6bc0acd5babcac45379293d067047851c250e03cc05cf202"
+            "start_line": 144,
+            "end_line": 165,
+            "sha256": "7b0a6259971c52213bcf28a4c387c633a1b4909e0d4294cffa30a66c5b2b643d"
+          },
+          {
+            "path": "src/timer/attention.rs",
+            "start_line": 260,
+            "end_line": 310,
+            "sha256": "399f1e355ac2e5ad78d15ba59cd408b12ad1d686c415a80d8b15bef3f71d4e70"
           },
           {
             "path": "src/store/menu.rs",
@@ -373,33 +409,45 @@
           },
           {
             "path": "src/store.rs",
-            "start_line": 177,
-            "end_line": 210,
-            "sha256": "8a4167b6fe0f43fd6bc0acd5babcac45379293d067047851c250e03cc05cf202"
+            "start_line": 192,
+            "end_line": 225,
+            "sha256": "7b0a6259971c52213bcf28a4c387c633a1b4909e0d4294cffa30a66c5b2b643d"
           },
           {
             "path": "src/store.rs",
             "start_line": 113,
-            "end_line": 127,
-            "sha256": "8a4167b6fe0f43fd6bc0acd5babcac45379293d067047851c250e03cc05cf202"
+            "end_line": 139,
+            "sha256": "7b0a6259971c52213bcf28a4c387c633a1b4909e0d4294cffa30a66c5b2b643d"
           },
           {
             "path": "src/timer.rs",
-            "start_line": 601,
-            "end_line": 618,
-            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
+            "start_line": 643,
+            "end_line": 661,
+            "sha256": "2e1c6d47cee7b4c4e177473cf1ef5a1158c04c27963dda12b9a7181e18a6d235"
           },
           {
             "path": "src/timer.rs",
-            "start_line": 907,
-            "end_line": 935,
-            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
+            "start_line": 1036,
+            "end_line": 1060,
+            "sha256": "2e1c6d47cee7b4c4e177473cf1ef5a1158c04c27963dda12b9a7181e18a6d235"
+          },
+          {
+            "path": "src/timer/ongoing.rs",
+            "start_line": 181,
+            "end_line": 257,
+            "sha256": "7871caa60dfd53147180cacc89b0d9a76e02f1c4bdcd5e617e65f45c7491a53f"
           },
           {
             "path": "src/timer.rs",
-            "start_line": 198,
-            "end_line": 240,
-            "sha256": "9eac9d1ee4c1198acd55a44ab2d80e205e57f2f3c96f6e56d43a11658d1fcb4b"
+            "start_line": 992,
+            "end_line": 1034,
+            "sha256": "2e1c6d47cee7b4c4e177473cf1ef5a1158c04c27963dda12b9a7181e18a6d235"
+          },
+          {
+            "path": "src/timer.rs",
+            "start_line": 233,
+            "end_line": 276,
+            "sha256": "2e1c6d47cee7b4c4e177473cf1ef5a1158c04c27963dda12b9a7181e18a6d235"
           }
         ]
       }
@@ -415,9 +463,9 @@
         "sources": [
           {
             "path": "src/app.rs",
-            "start_line": 350,
-            "end_line": 364,
-            "sha256": "5cd8792be8936fc5fa79be5536da4ec093d982f50f97b6a90e4db70737ec4ff5"
+            "start_line": 376,
+            "end_line": 390,
+            "sha256": "76ffd389915e3e418d2f7702d653354abfe555a33d4d2cf304b3fcc425887e59"
           },
           {
             "path": "src/diagnostics.rs",
@@ -473,6 +521,7 @@
         "Before updating, check poppo status and note a day with a saved session. Quit Poppo, replace the app and reopen it. Compare the timer and run poppo report --date YYYY-MM-DD for that day. If history looks empty, check the macOS account and POPPO_HOME before starting another session.",
         "The CLI link points to the executable inside Poppo.app. A timer command and the menu bar both lock poppo.lock before changing state and replace state.json after writing it. The default directory is ~/Library/Application Support/Poppo. A nonempty POPPO_HOME selects another directory.",
         "When you browse earlier sessions, the panel uses its in-memory copy of the history. The menu bar checks for changes every second. After a file change or a timer deadline, it reads the latest state under the same lock as the CLI.",
+        "History and poppo report group finished timers by local end date. A quarter returns daily totals and Rex session times. Select a day to load its entries. Poppo merges overlapping runs within each Rex session ID and keeps unmeasured observations separate.",
         "With automatic updates enabled, Poppo waits to restart until it has observed 15 seconds without a timer or open window. Pausing a timer keeps it in place. A gap longer than two seconds between observations restarts the wait.",
         "Only the running app subscribes to Rex events. A CLI command can request a scan. macOS manages the separate option to open Poppo at login on macOS 13 or later.",
         "The diagnostic log in ~/Library/Logs/Poppo contains timestamps, versions and event names. Rotation keeps one previous log. Session history stays in state.json."
@@ -523,7 +572,7 @@
         },
         {
           "relationship": "control",
-          "description": "Finish and save the session"
+          "description": "End early"
         },
         {
           "relationship": "persist",
@@ -532,8 +581,8 @@
       ],
       "notes": [
         "Run poppo report --date YYYY-MM-DD for the local day the session ended. Look for Rex launch when an agent process started, or Working detected when an agent entered Working in an existing pane. Repeated progress for that turn does not start another timer. If the entry has no saved origin, the report cannot tell you what started it.",
-        "This sequence follows a successful launch and an early finish. Rex streams events after Poppo subscribes. Under the file lock, start_for_agent checks the tracked session, auto-start setting and existing timer. A running or paused timer stays in place. An event timestamp at or before the end of the last session is ignored. The command poppo stop saves elapsed time without marking the round complete.",
-        "The app also scans panes periodically. A late scan can add a previously unseen agent without replacing newer status information."
+        "This sequence follows a successful launch and an early finish. Rex streams events after Poppo subscribes. Under the file lock, Poppo settles expired timers before checking the tracked session and auto-start setting. A timer still running or paused stays in place. A timestamped Working report cannot start another round if it was issued at or before the last session ended. The command poppo stop saves elapsed time without marking the round complete.",
+        "With Wait for activity after breaks on, Focus starts at the first observation of tracked Working activity after the break. Poppo keeps unresolved requests and completions in state.json. Use poppo handoff to review them.\n\nThe app also scans panes periodically. A late scan can add a previously unseen agent without replacing newer status information."
       ]
     }
   ]

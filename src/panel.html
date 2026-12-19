@@ -43,6 +43,12 @@ small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}
 .dial circle{fill:none;stroke-width:7;stroke:var(--line)}
 .dial .ticks{stroke-width:5;stroke:var(--muted);opacity:.48;stroke-dasharray:.13 .87}
+#tickWheel{transform-origin:105px 105px}
+#tickWheel line{stroke:var(--ring);stroke-width:4;stroke-linecap:round}
+@media(prefers-reduced-motion:no-preference){
+  #tickWheel.stepping{transition:transform 260ms cubic-bezier(.2,.9,.35,1.25)}
+  #timer[data-mode=Break] #tickWheel.stepping{transition:transform 1s linear}
+}
 #arc{stroke:url(#progress);stroke-linecap:round;stroke-dasharray:100}
 #clock{font:650 38px/1.1 ui-rounded,-apple-system,sans-serif;letter-spacing:-1.4px;font-variant-numeric:tabular-nums}
 #clock.long{font-size:31px}
@@ -55,9 +61,21 @@ small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 #start::before,#pauseResume::before{content:'';display:inline-block;margin-right:6px;border:5px solid transparent;border-left:8px solid currentColor;border-right:0}
 #pauseResume.pause::before{width:3px;height:10px;border:solid currentColor;border-width:0 3px}
 #controls button:hover{filter:brightness(.92)}
-#volume{width:78px}
+#volume{width:70px}
 #summary{display:flex;align-items:center;gap:5px;height:19px}
-#resumeChanges{padding:2px 8px;font-size:12px;line-height:15px;background:var(--tint);color:var(--accent);font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#resumeChanges,#catchUp{padding:2px 8px;font-size:12px;line-height:15px;background:var(--tint);color:var(--accent);font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#queueToggle,#copyHandoff,#queueRows .row button{font-size:12px;font-weight:600;color:var(--accent);background:var(--tint);padding:4px 8px}
+#queueRows .row{padding-bottom:5px}
+#switchReview{margin-top:4px;padding:5px 8px;font-size:12px;background:var(--soft)}
+#queueTools,#queueRows .row{justify-content:flex-end;margin-top:5px}
+#queueRows h3{font-size:12px;color:var(--muted);margin:10px 0 2px}
+#queueRows .reports{background:var(--card);border-radius:14px;padding:0 7px}
+#limitHint{margin:6px 0 0;font-size:12px;color:var(--accent)}
+#liveRex time.overLimit{font-weight:700;color:var(--accent);background:var(--tint);border-radius:6px;padding:2px 4px}
+#workload{margin:10px 0}
+#workload summary{cursor:pointer;font-weight:600}
+#workload table{width:100%;margin-top:6px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+#workload :is(td,th):first-child{text-align:left}
 #changeList .line{grid-template-columns:66px minmax(0,1fr) 10px}
 #changeList h3{margin:7px 0 2px}
 .dot{width:6px;height:6px;background:var(--line);border-radius:50%}
@@ -65,6 +83,11 @@ small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 #notice{position:absolute;bottom:42px;left:12px;right:12px;padding:10px;background:var(--text);color:var(--bg);border-radius:10px;text-align:center;overflow-wrap:anywhere;max-height:90px;overflow:auto}
 footer{height:36px;flex:none;border-top:1px solid var(--line);padding:2px 13px 3px 16px;justify-content:space-between;color:var(--muted);font-size:12px}
 footer button{font-size:12px;padding:5px 6px}
+footer,footer .row{white-space:nowrap;gap:5px}
+#hideActivity{color:var(--muted);display:grid;place-items:center;width:28px;height:26px;padding:0;flex:none}
+#hideActivity .icon{width:18px;height:18px}
+#hideActivity[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+#hideActivity[aria-pressed=false] line{display:none}
 #level{font-variant-numeric:tabular-nums}
 .reports .line{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:4px;width:100%;min-height:44px;text-align:left}
 .reports .caption{display:block;font-weight:600}
@@ -109,10 +132,24 @@ footer button{font-size:12px;padding:5px 6px}
 #activity .grow{text-align:left}
 #activityAgent{display:flex;align-items:center;gap:4px;box-shadow:-1px 0 var(--line);border-radius:0 16px 16px 0}
 #activityAgent.jump::after{content:'↗'}
-.reportHeading{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:7px 0}
-.reportHeading h2{margin:0;font-size:15px}
-#reportDate{width:138px;padding:4px;font-size:12px}
+.reportHeading,#quarterPicker{display:flex;align-items:center;gap:4px;font-size:12px}
+.reportHeading{margin:7px 0;flex-wrap:wrap}
+.reportHeading select,.reportHeading input{padding:4px 6px;background:var(--card);border:1px solid var(--line)}
+#reportDate{width:133px}
+#reportYear{width:64px}
+#copyDay{margin-left:auto}
+.stepPeriod{font-size:19px;line-height:20px;padding:2px 7px}
 #showToday{color:var(--accent);padding:4px;font-size:12px}
+#sessionTimes{margin:10px 0}
+#sessionTimes summary{cursor:pointer;font-weight:600}
+#sessionTimes small{display:block;margin-top:4px;color:var(--muted)}
+.sessionTime{display:grid;grid-template-columns:minmax(0,1fr) 32% 74px;align-items:center;gap:10px;margin:7px 0;font-variant-numeric:tabular-nums}
+.sessionTime span{overflow-wrap:anywhere}
+.sessionTime strong{text-align:right}
+.timeRail{height:6px;background:var(--line);border-radius:5px;overflow:hidden}
+.timeRail i{display:block;height:100%;background:var(--success);border-radius:inherit}
+#quarterDays button{width:100%;display:flex;justify-content:space-between;gap:7px;align-items:center;font-variant-numeric:tabular-nums;border-radius:10px}
+#quarterDays button span{color:var(--muted);font-size:12px}
 .sessionNote{display:block;margin:4px 0;overflow-wrap:anywhere;line-height:1.4;font-variant-numeric:tabular-nums}
 .sessionNote.pending{color:var(--accent)}
 #copyDay,.copyEntry{background:var(--soft);padding:5px 8px;font-size:12px}
@@ -184,7 +221,7 @@ article b{display:block;overflow-wrap:anywhere;margin:5px 0}
 }
 .work:focus,article:focus{background:var(--tint);outline:none;border-radius:6px}
 #controls #finish{font-size:12px;background:var(--soft);color:var(--muted)}
-#complete{background:var(--tint);font-weight:600;color:var(--accent);font-size:12px}
+#controls #complete{background:var(--tint);font-weight:600;color:var(--accent);font-size:12px;white-space:normal;line-height:1.15;text-wrap:balance}
 </style>
 </head>
 <body>
@@ -208,7 +245,10 @@ article b{display:block;overflow-wrap:anywhere;margin:5px 0}
   <defs><linearGradient id="progress" x2="1" y2="1"><stop stop-color="var(--ring)"/><stop offset="1" stop-color="var(--glint)"/></linearGradient></defs>
   <circle cx="105" cy="105" r="97"/>
   <circle id="arc" cx="105" cy="105" r="97" pathLength="100"/>
-  <circle class="ticks" cx="105" cy="105" r="85" pathLength="60"/>
+  <g id="tickWheel">
+    <circle class="ticks" cx="105" cy="105" r="85" pathLength="60"/>
+    <line id="secondMark" x1="186" x2="193" y1="105" y2="105" visibility="hidden"/>
+  </g>
 </svg>
 <span id="phase"></span><div id="clock" role="timer">25:00</div>
 <div id="duration"><select id="minutes" aria-label="分数"></select></div>
@@ -216,9 +256,9 @@ article b{display:block;overflow-wrap:anywhere;margin:5px 0}
 </div>
 <div id="controls" class="row">
 <button id="start" hidden data-en="Start">開始</button>
-<button id="finish" hidden data-en="Finish & save">終了して保存</button>
+<button id="finish" hidden data-en="End early">途中終了</button>
 <button id="pauseResume" hidden></button>
-<button id="complete" hidden data-en="Mark complete">完走にする</button>
+<button id="complete" hidden data-en="Finish &amp; take a break">完走して休憩</button>
 </div>
 <div id="task"></div>
 <div id="activity" hidden><button id="activityHistory"></button><button id="activityAgent" class="grow"></button></div>
@@ -228,6 +268,10 @@ article b{display:block;overflow-wrap:anywhere;margin:5px 0}
 <section id="rex" hidden>
 <div id="changeList" class="reports" hidden></div>
 <div class="line"><h2 id="rexHeading" class="grow">Rex のペイン</h2><button id="checkInbox" hidden></button><button id="startReview" hidden data-en="Start review">レビュー開始</button><button id="nextFocus" hidden data-en="Next focus">次の集中</button></div>
+<div class="row" id="queueTools" hidden><button id="queueToggle"></button><button id="copyHandoff" hidden data-en="Copy Markdown">Markdown をコピー</button></div>
+<div id="queue" hidden><div id="queueRows"></div>
+<button id="switchReview" hidden data-en="End this session and start a review">この回を終了してレビューを開始</button></div>
+<p id="limitHint" hidden></p>
 <p id="quiet" data-en="Requests stay hidden during focus and breaks.">集中・休憩中は確認待ちを隠しています。</p>
 <div id="liveRex" hidden></div>
 <div id="browser">
@@ -241,19 +285,52 @@ article b{display:block;overflow-wrap:anywhere;margin:5px 0}
 </div>
 </section>
 <section id="today" hidden>
-<div class="reportHeading"><h2 id="dayHeading">今日の記録</h2>
-<label><input type="date" id="reportDate" aria-label="記録の日付"></label>
+<div class="reportHeading">
+<select id="reportPeriod"><option value="day" data-en="Day">日別</option><option value="quarter" data-en="Quarter">四半期</option></select>
+<button id="prevPeriod" class="stepPeriod">‹</button>
+<input type="date" id="reportDate" min="0001-01-01" max="9999-12-31" aria-label="記録の日付">
+<div id="quarterPicker" hidden>
+<input type="number" id="reportYear" min="1" max="9999" required>
+<select id="reportQuarter">
+<option value="1" data-en="Q1 · Jan–Mar">Q1 · 1〜3月</option>
+<option value="2" data-en="Q2 · Apr–Jun">Q2 · 4〜6月</option>
+<option value="3" data-en="Q3 · Jul–Sep">Q3 · 7〜9月</option>
+<option value="4" data-en="Q4 · Oct–Dec">Q4 · 10〜12月</option>
+</select></div>
+<button id="nextPeriod" class="stepPeriod">›</button>
 <button id="showToday" hidden data-en="Today">今日</button>
 <button id="copyDay" data-en="Copy Markdown">Markdown をコピー</button></div><div id="totals"></div>
+<details id="workload" hidden>
+<summary data-en="Time waiting by active agent count">同時稼働数と確認待ち時間</summary>
+<table><thead><tr><th data-en="Active agents">同時稼働</th><th data-en="Elapsed">計測時間</th><th data-en="Waiting for input or approval">うち入力・承認待ち</th></tr></thead><tbody id="workloadRows"></tbody></table>
+</details>
+<details id="sessionTimes" open hidden>
+<summary data-en="Active time by Rex session">Rex セッション別の稼働時間</summary>
+<div id="sessionRows"></div>
+<small id="sessionWarning" hidden data-en="Some activity could not be measured.">一部の稼働時間を取得できませんでした。</small>
+<small data-en="Finished Focus and Flow timers. Overlaps count once per session.">終了した集中・Flowのうち、同じセッション内の重複は1回だけ集計します。</small>
+</details>
+<div id="quarterDays" hidden></div>
+<div id="dailyHistory">
 <div id="overview" hidden>
 <h3 class="mapHeading"><span data-en="Roadmap">ロードマップ</span><small id="mapStats"></small><select id="mapSession" aria-label="計測を選択" hidden></select><button id="range" hidden>今日</button><button id="details" data-en="Details ↓">詳細 ↓</button></h3>
 <div id="roadmap"></div>
 </div>
 <h3 class="mapHeading"><span data-en="Timeline · Newest first">タイムライン · 新しい順</span><button id="backToMap" data-en="Roadmap ↑">ロードマップ ↑</button></h3>
 <div id="history"></div><div id="older"></div><button id="more" hidden data-en="Show earlier sessions ↓">以前の記録を表示 ↓</button>
+</div>
 </section>
 </main>
-<footer><label class="row"><span id="soundLabel">秒針音</span><input id="volume" type="range" min="0" max="100" value="30" aria-label="秒針音の音量"><output id="level" for="volume"></output></label><button id="quit" data-en="Quit Poppo">Poppo を終了</button></footer>
+<footer>
+<label class="row"><span id="soundLabel">秒針音</span><input id="volume" type="range" min="0" max="100" value="30" aria-label="秒針音の音量"><output id="level" for="volume"></output></label>
+<button id="hideActivity" hidden>
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+    <line x1="4" y1="3" x2="20" y2="21"/>
+  </svg>
+</button>
+<button id="quit" data-en="Quit Poppo">Poppo を終了</button>
+</footer>
 <div id="notice" role="status" hidden></div>
 <script>
 const $ = id => document.getElementById(id);
@@ -270,9 +347,13 @@ function localize() {
   modes={};
   document.querySelectorAll('button[data-mode]').forEach(b=>modes[b.dataset.mode]=b.textContent);
   $('config').title=tr('設定','Settings');
+  $('complete').title=tr('ここまでの時間を記録し、完走1回として休憩を始めます。','Log your time, mark this session complete, and start a break.');
   for(const [el,ja,en] of [
     [$('config'),'設定','Settings'],
     [$('reportDate'),'記録の日付','Report date'],
+    [$('reportPeriod'),'集計単位','Report period'],
+    [$('reportYear'),'年','Year'],[$('reportQuarter'),'四半期','Quarter'],
+    [$('prevPeriod'),'前の期間','Previous period'],[$('nextPeriod'),'次の期間','Next period'],
     [$('filters'),'状態で絞り込み','Filter by status'],
     [$('mapSession'),'計測を選択','Select a session'],
     [$('minutes'),'分数','Minutes'],[$('volume'),'秒針音の音量','Tick volume'],
@@ -284,8 +365,9 @@ const lengths = {Focus:25, Review:25, Break:5};
 let cycle=5;
 let state, page='timer', mode='Focus', previousEnd, busy=false, messageTimer, renderKey, handoffSince;
 let checkingInbox=false;
+let queueOpen=false;
 const focusing = () => ['Focus','Flow'].includes(state?.timer?.mode);
-const quiet = () => state?.timer?.mode==='Break'||(focusing()&&!checkingInbox);
+const quiet = () => queueOpen||state?.timer?.mode==='Break'||(focusing()&&!checkingInbox);
 function message(text) {
   $('notice').textContent=text;
   $('notice').hidden=false;
@@ -300,6 +382,7 @@ function node(tag,text,cls='') {
 }
 function switchPage(name) {
   if(name!=='rex')$('changeList').hidden=true;
+  if(name!=='rex'&&queueOpen){queueOpen=false;draw()}
   if(name!=='today')closeRound();
   if((name==='today')!==(page==='today'))send('layout',{history:name==='today'});
   if(name!=='rex'&&checkingInbox){
@@ -309,7 +392,7 @@ function switchPage(name) {
   page=name;
   document.querySelectorAll('section').forEach(el=>el.hidden=el.id!==name);
   document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.page===page));
-  if(page==='rex') loadRex();
+  if(page==='rex'&&!queueOpen) loadRex();
   if(page==='today'&&state)updateHistory();
   document.querySelector('main').scrollTop=0;
 }
@@ -370,7 +453,11 @@ const runStart=w=>w.span?.since_ms??w.at_ms;
 function drawActivity(t) {
   const button=$('activityHistory'),agent=$('activityAgent');
   const live=$('liveRex');
-  const tracking=t&&!t.paused&&['Focus','Flow'].includes(t.mode)&&state.scope!=='off';
+  const tracking=t&&!t.paused&&!t.quiet&&focusing()&&state.scope!=='off';
+  const {parallel_limit:limit,long_run_minutes:minutes}=state.config;
+  const hint=$('limitHint');
+  hint.hidden=!tracking||queueOpen||checkingInbox||!(limit>0&&t.active>limit);
+  if(!hint.hidden)hint.textContent=tr('並列数の目安 '+limit+' 件を超えています','Above your limit of '+limit+' active agents');
   $('activity').hidden=!tracking;
   $('task').hidden=!!tracking;
   live.hidden=!tracking;
@@ -394,6 +481,9 @@ function drawActivity(t) {
       row=next;
     }
     row.lastChild.textContent=elapsedTime(state.now-runStart(w));
+    const long=minutes>0&&state.now-runStart(w)>minutes*60000;
+    row.lastChild.classList.toggle('overLimit',long);
+    row.lastChild.title=long?tr('継続時間の目安 '+minutes+' 分を超えています','Running longer than '+minutes+' min'):'';
   });
   while(live.children.length>runs.length)live.lastChild.remove();
   if(t.active==null)live.append(node('p',a.missed?tr('一部の状態を取得できません','Some statuses unavailable'):tr('Rex を確認中…','Checking Rex…')));
@@ -431,7 +521,7 @@ function originText(entry){
 }
 let seenResume;
 function drawChanges(t){
-  const changes=t&&!t.paused&&state.scope!=='off'?t.timeline?.changes||[]:[];
+  const changes=t&&!t.paused&&!t.quiet&&state.scope!=='off'?t.timeline?.changes||[]:[];
   const button=$('resumeChanges'),list=$('changeList');
   const resume=t?.timeline?.pauses?.at(-1)?.ended_ms;
   button.hidden=!changes.length||resume!=null&&resume===seenResume;
@@ -460,9 +550,25 @@ $('resumeChanges').onclick=()=>{
   switchPage('rex');
   $('changeList').hidden=false;
 };
+let lastTick;
+function drawTicks(timer){
+  const wheel=$('tickWheel');
+  const seconds=Math.floor((timer?.elapsed||0)/1000);
+  const running=!!timer&&!timer.paused;
+  const continuing=running&&lastTick&&lastTick.start===timer.started_ms;
+  if(continuing&&seconds===lastTick.seconds)return;
+  // Use the timer's clock. Cross 59 → 00 clockwise, and snap after gaps.
+  const step=continuing&&seconds===lastTick.seconds+1;
+  const angle=step?lastTick.angle+6:(seconds%60)*6;
+  wheel.classList.toggle('stepping',!!step);
+  wheel.style.transform='rotate('+angle+'deg)';
+  $('secondMark').setAttribute('visibility',timer?'visible':'hidden');
+  lastTick=running?{start:timer.started_ms,seconds,angle}:undefined;
+}
 function draw() {
   if(!state) return;
   const t=state.timer, current=t?.mode||mode, rest=current==='Break';
+  if(t?.mode==='Break'||t?.quiet||state.scope==='off')queueOpen=false;
   $('timer').dataset.mode=current;
   const volume=rest?state.config.break_volume:state.config.volume;
   $('soundLabel').textContent=rest?tr('休憩の秒針音','Break tick'):tr('秒針音','Tick');
@@ -482,12 +588,23 @@ function draw() {
   $('clock').textContent=t?.clock||String(lengths[current]||0).padStart(2,'0')+':00';
   $('clock').classList.toggle('long',$('clock').textContent.length>5);
   $('arc').style.strokeDashoffset=t?.limit?String(Math.min(100,100*t.elapsed/t.limit)):'0';
+  drawTicks(t);
   $('task').textContent=t?.task||(rest?tr('ひと休み','Take a break'):current==='Review'?tr('成果物の確認','Review results'):state.selected||(state.scope==='off'?tr('開始時刻を自動で記録','Named by start time'):tr('Rex の作業名を自動で記録','Named automatically from Rex')));
   if(!t&&current==='Focus'&&state.config.auto_start&&state.scope!=='off'&&!state.selected)
     $('task').textContent=tr('Rex のエージェント起動・稼働で自動開始','Auto-start on Rex agent launch or activity');
   if(rest&&t)$('task').textContent=state.config.auto_focus?
     tr('休憩後、集中 '+state.minutes+'分を自動開始','Next · '+state.minutes+' min focus starts automatically'):
     tr('休憩後は待機します','Ready after the break');
+  if(rest&&t&&state.config.resume_on_work&&state.scope!=='off')
+    $('task').textContent=tr('休憩後は Rex の稼働を待って開始','Focus will start when an agent is working');
+  if(!t&&state.attention?.awaiting&&current==='Focus')
+    $('task').textContent=state.attention.incomplete?tr('稼働状況は未確認 · 再確認中','Activity unknown · Retrying'):tr('Rex の稼働待ち','Waiting for Rex activity');
+  if(t?.quiet)$('task').textContent=tr('この回は稼働表示をオフにしています','Activity hidden for this session');
+  const hide=$('hideActivity');
+  hide.hidden=!focusing()||state.scope==='off';
+  hide.title=t?.quiet?tr('稼働を表示','Show activity'):tr('稼働を隠す','Hide activity');
+  hide.setAttribute('aria-label',hide.title);
+  hide.setAttribute('aria-pressed',!!t?.quiet);
   $('task').title=$('task').textContent;
   $('start').hidden=!!t;
   const pauseResume=$('pauseResume');
@@ -496,6 +613,9 @@ function draw() {
   pauseResume.textContent=t?.paused?tr('再開','Resume'):tr('ストップ','Pause');
   pauseResume.title=t?.paused?tr('続きから再開','Resume this timer'):tr('時間を保持して一時停止','Pause this timer without ending it');
   $('finish').hidden=!t;
+  $('finish').title=rest
+    ?tr('休憩を終了して待機に戻ります。','End this break without starting another session.')
+    :tr('ここまでの時間を記録します。完走回数は増えず、休憩も始まりません。','Log your time without counting this session as complete or starting a break.');
   $('complete').hidden=!t||rest;
   const done=state.today.completed;
   $('todayCount').textContent=tr('今日 '+done+' 回','Today '+done);
@@ -515,7 +635,7 @@ function draw() {
     }
   }
   $('browser').hidden=quiet();
-  $('checkInbox').hidden=!focusing()||state.scope==='off';
+  $('checkInbox').hidden=!focusing()||t?.quiet||state.scope==='off';
   $('checkInbox').textContent=checkingInbox?tr('稼働中に戻る','Back to active'):tr('報告を見る','View updates');
   $('startReview').hidden=!!t;
   $('nextFocus').hidden=handoffSince==null||!!t;
@@ -528,6 +648,7 @@ function draw() {
   }
   $('quiet').hidden=!quiet()||!$('liveRex').hidden;
   $('reload').disabled=quiet()||busy;
+  drawAttention(t);
 }
 const clockFormat={hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false};
 const clocks={ja:new Intl.DateTimeFormat('ja-JP',clockFormat),en:new Intl.DateTimeFormat('en-GB',clockFormat)};
@@ -560,15 +681,62 @@ function showDay(day){
 }
 function showToday(){
   requestedDate=undefined;
+  $('copyDay').disabled=false;
   showDay(undefined);
 }
 $('showToday').onclick=showToday;
-$('reportDate').onchange=()=>{
-  const date=$('reportDate').value;
+function quarterOf(date) {
+  return date.slice(0,4)+'-Q'+Math.ceil(Number(date.slice(5,7))/3);
+}
+function setPeriod(value) {
+  const quarterly=value.includes('-Q');
+  $('reportPeriod').value=quarterly?'quarter':'day';
+  $('reportDate').hidden=quarterly;
+  $('quarterPicker').hidden=!quarterly;
+  if(quarterly){
+    $('reportYear').value=value.slice(0,4);
+    $('reportQuarter').value=value.slice(-1);
+  } else $('reportDate').value=value;
+  $('showToday').hidden=value===state.date;
+  $('prevPeriod').disabled=value===(quarterly?'0001-Q1':'0001-01-01');
+  $('nextPeriod').disabled=value===(quarterly?'9999-Q4':'9999-12-31');
+}
+function requestPeriod(date){
   if(!date||date===state.date){showToday();return}
+  setPeriod(date);
   requestedDate=date;
+  $('copyDay').disabled=true;
   send('day',{date});
+}
+$('reportDate').onchange=()=>requestPeriod($('reportDate').value);
+$('reportPeriod').onchange=()=>{
+  const date=$('reportDate').value || state.date;
+  if($('reportPeriod').value==='quarter')requestPeriod(quarterOf(date));
+  else {
+    const value=quarterValue();
+    const month=String(Number(value.slice(-1))*3-2).padStart(2,'0');
+    requestPeriod(quarterOf(date)===value?date:value.slice(0,4)+'-'+month+'-01');
+  }
 };
+function quarterValue(){
+  return $('reportYear').value.padStart(4,'0')+'-Q'+$('reportQuarter').value;
+}
+$('reportYear').onchange=$('reportQuarter').onchange=()=>{
+  if($('reportYear').checkValidity())requestPeriod(quarterValue());
+  else setPeriod(requestedDate||selectedDay?.reportDate||state.date);
+};
+function stepPeriod(step){
+  if($('reportPeriod').value==='quarter'){
+    const offset=Number($('reportYear').value)*4+Number($('reportQuarter').value)-1+step;
+    requestPeriod(String(Math.floor(offset/4)).padStart(4,'0')+'-Q'+(offset%4+1));
+  } else {
+    const date=new Date($('reportDate').value+'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate()+step);
+    requestPeriod(date.toISOString().slice(0,10));
+  }
+}
+$('prevPeriod').onclick=()=>stepPeriod(-1);
+$('nextPeriod').onclick=()=>stepPeriod(1);
 $('range').onclick=()=>{
   fullDay=!fullDay;
   drawLists();
@@ -848,16 +1016,83 @@ function updateHistory(){
   renderKey=key;
   lastDayKey=dayKey;
 }
-function drawLists(reuse=false) {
-  const day=selectedDay?.day||state.today;
-  $('reportDate').value=requestedDate||selectedDay?.reportDate||state.date||'';
-  $('showToday').hidden=!selectedDay;
-  $('dayHeading').textContent=selectedDay?tr('終了分','Finished'):tr('今日の記録','Today');
+function durationLabel(ms) {
+  if(ms==null)return tr('不明','Unknown');
+  return ms<3600000?elapsedTime(ms):Math.floor(ms/3600000)+':'+elapsedTime(ms%3600000);
+}
+function drawSummary(day){
+  setPeriod(requestedDate||selectedDay?.reportDate||state.date||'');
+  const workload=day.workload,body=$('workloadRows');
+  body.replaceChildren();
+  const addRow=(count,elapsed,waiting)=>{
+    const row=node('tr','');
+    row.append(node('td',count),node('td',durationLabel(elapsed)),node('td',waiting));
+    body.append(row);
+  };
+  for(const [count,time] of Object.entries(workload?.by_active||{}))
+    addRow(count,time.elapsed_ms,durationLabel(time.waiting_ms));
+  if(workload?.unknown_ms){
+    addRow(tr('総数不明','Unknown total'),workload.unknown_ms,'—');
+    for(const [count,time] of Object.entries(workload.partial_by_active||{}))
+      addRow(tr('　うち観測 '+count+' 件','　Observed '+count),time.elapsed_ms,durationLabel(time.waiting_ms));
+  }
+  $('workload').hidden=!body.children.length;
   $('totals').replaceChildren();
   for(const [key,label] of [['focus_ms',tr('集中','Focus')],['review_ms',tr('レビュー','Review')],['break_ms',tr('休憩','Break')]]) {
     const el=node('div',label);
-    el.append(node('b',Math.floor(day[key]/60000)+tr(' 分',' min')));
+    const minutes=Math.floor(day[key]/60000);
+    const hours=minutes>=60?Math.floor(minutes/60)+tr(' 時間 ','h '):'';
+    el.append(node('b',hours+minutes%60+tr(' 分',' min')));
     $('totals').append(el);
+  }
+  const rows=$('sessionRows'),sessions=day.sessions||[];
+  $('sessionTimes').hidden=!sessions.length&&!day.sessions_incomplete;
+  $('sessionWarning').hidden=!day.sessions_incomplete;
+  rows.replaceChildren();
+  const max=sessions[0]?.active_ms||1;
+  const names=new Set(),duplicate=new Set();
+  for(const {name} of sessions){
+    if(names.has(name))duplicate.add(name);
+    names.add(name);
+  }
+  for(const {name,session_id,active_ms,partial} of sessions){
+    const row=node('div','','sessionTime');
+    const label=node('span',name);
+    label.title=session_id;
+    if(duplicate.has(name))label.append(node('small',session_id));
+    const rail=node('div','','timeRail'),bar=node('i','');
+    bar.style.width=100*active_ms/max+'%';
+    rail.append(bar);
+    const prefix=partial&&active_ms!=null?'≥ ':'';
+    row.append(label,rail,node('strong',prefix+durationLabel(active_ms)));
+    rows.append(row);
+  }
+  $('dailyHistory').hidden=!!day.days;
+  const days=$('quarterDays');
+  days.hidden=!day.days;
+  days.replaceChildren();
+  if(!day.days)return;
+  const dates=Object.keys(day.days).sort().reverse();
+  if(!dates.length){
+    days.append(node('p',tr('この四半期の記録はありません。','No sessions this quarter.')));
+    return;
+  }
+  days.append(node('h3',tr('日付を選んで詳細を見る','Select a day for details')));
+  for(const date of dates){
+    const totals=day.days[date],button=node('button',date);
+    const details=['Focus','Review','Break'].map(mode=>modes[mode]+' '+durationLabel(totals[mode.toLowerCase()+'_ms']));
+    button.append(node('span',details.join('  ·  ')+'  ›'));
+    button.onclick=()=>requestPeriod(date);
+    days.append(button);
+  }
+}
+function drawLists(reuse=false) {
+  const day=selectedDay?.day||state.today;
+  if(!reuse)drawSummary(day);
+  if(day.days){
+    $('history').replaceChildren();
+    $('roadmap').replaceChildren();
+    return;
   }
   const entries=!selectedDay&&state.timer?[state.timer,...day.entries]:day.entries;
   const plot=roadmap(entries);
@@ -916,7 +1151,8 @@ function request(request,background=false) {
   send('rex',{request});
 }
 function loadRex() {request({op:'sessions'})}
-window.panelOpened=()=>{
+window.panelOpened=from=>{
+  if(from==='settings'){switchPage('timer');return}
   if(checkingInbox){checkingInbox=false;draw()}
   if(page==='rex'&&state&&state.scope!=='off')loadRex();
 };
@@ -1006,6 +1242,81 @@ function inboxRow(item) {
   row.append(node('b',status,item.state),label,time);
   return row;
 }
+const catchUp=node('button','');
+catchUp.id='catchUp';
+function showQueue(open){
+  queueOpen=open;
+  $('changeList').hidden=true;
+  checkingInbox=false;
+  draw();
+  switchPage('rex');
+}
+catchUp.onclick=()=>showQueue(true);
+$('queueToggle').onclick=()=>showQueue(!queueOpen);
+$('hideActivity').onclick=()=>act('quiet',{mode:state.timer?.quiet?'off':'on'});
+$('copyHandoff').onclick=()=>send('copyhandoff');
+$('switchReview').onclick=()=>{
+  if(focusing()&&queueOpen)act('switchreview',{started_ms:state.timer.started_ms});
+};
+function drawAttention(t){
+  const q=state.attention;
+  const visible=q&&state.scope!=='off'&&t?.mode!=='Break'&&!t?.quiet;
+  const populated=visible&&(q.pending.length||q.reviews.length||q.active.some(item=>item.unknown));
+  $('queueTools').hidden=$('queueToggle').hidden=!visible||(!populated&&!queueOpen);
+  $('queue').hidden=$('copyHandoff').hidden=!visible||!queueOpen;
+  if(!visible||(!populated&&!queueOpen))return;
+  const pending=q.pending.filter(item=>!item.unknown);
+  const unknown=[...q.pending,...q.active].filter(item=>item.unknown);
+  const fresh=q.reviews.filter(item=>item.during_break);
+  const ongoing=q.active.filter(item=>item.at_break&&!item.unknown);
+  const returning=pending.filter(item=>item.at_break).length;
+  const missing=unknown.filter(item=>item.at_break).length;
+  if(q.returned&&!t?.paused&&(returning||fresh.length||missing)){
+    const counts=[tr('要確認 '+returning,returning+' pending'),tr('新着完了 '+fresh.length,fresh.length+' new')];
+    counts.push(missing?tr('未確認 '+missing,missing+' unknown'):tr('継続 '+ongoing.length,ongoing.length+' ongoing'));
+    catchUp.textContent=counts.join(' · ')+' ›';
+    $('summary').replaceChildren(catchUp);
+  }
+  const toggle=$('queueToggle');
+  toggle.textContent=queueOpen?tr('ペインに戻る','Back to panes'):tr('要確認とレビュー','Requests & reviews')+' ›';
+  toggle.setAttribute('aria-expanded',queueOpen);
+  if(!queueOpen)return;
+  $('switchReview').hidden=!focusing()||!q.reviews.length;
+  $('liveRex').hidden=$('checkInbox').hidden=$('quiet').hidden=$('browser').hidden=$('nextFocus').hidden=true;
+  if(t?.mode!=='Review')$('rexHeading').textContent=tr('要確認とレビュー','Requests & reviews');
+  const list=$('queueRows');
+  const key=JSON.stringify([state.language,pending,unknown,q.reviews]);
+  if(list.dataset.key===key)return;
+  list.dataset.key=key;
+  list.replaceChildren();
+  function group(title,items,kind){
+    if(!items.length)return;
+    const rows=node('div','','reports');
+    list.append(node('h3',title+' · '+items.length),rows);
+    for(const item of items){
+      const status=kind||item.kind;
+      const row=inboxRow({...item.work,label:item.pane,session_label:item.session,
+        kind:status,state:status==='permission'?'blocked':status,updated_ms:item.since_ms??item.completed_ms});
+      rows.append(row);
+      if(kind!=='done')continue;
+      const actions=node('div','','row');
+      if(item.evidence){
+        const link=node('button',tr('検証結果 ↗','Evidence ↗'));
+        link.title=item.evidence;
+        link.onclick=()=>send('openevidence',{id:item.id});
+        actions.append(link);
+      }
+      const reviewed=node('button',tr('確認済み','Mark reviewed'));
+      reviewed.onclick=()=>act('reviewed',{id:item.id});
+      actions.append(reviewed);
+      rows.append(actions);
+    }
+  }
+  group(tr('要確認','Needs your attention'),pending);
+  group(tr('レビュー待ち','To review'),q.reviews,'done');
+  group(tr('未確認','Unconfirmed'),unknown,'unknown');
+  if(!list.children.length)list.append(node('p',tr('確認待ちはありません','You’re all caught up.')));
+}
 function drawInbox() {
   if(!latestInbox)return;
   const {items,unavailable}=latestInbox.rex;
@@ -1068,7 +1379,13 @@ function onRex(data) {
 }
 window.receive=data=>{
   if(data.reportDate){
-    if(requestedDate===data.reportDate){requestedDate=undefined;showDay(data)}
+    if(requestedDate!==data.reportDate)return;
+    requestedDate=undefined;
+    $('copyDay').disabled=false;
+    if(data.error){
+      setPeriod(selectedDay?.reportDate||state.date);
+      message(data.error);
+    } else showDay(data);
     return;
   }
   if(data.round){
@@ -1108,9 +1425,8 @@ window.receive=data=>{
   const wasQuiet=quiet();
   const settled=data.ongoing?.items.length<state?.ongoing?.items.length;
   const afterBreak=last?.mode==='Break'&&last.completed&&data.scope!=='off';
-  const returning=changed&&!data.timer&&afterBreak;
   const started=!!data.timer&&state?.timer?.started_ms!==data.timer.started_ms;
-  if(started||!data.timer||data.timer.mode!==state?.timer?.mode)checkingInbox=false;
+  if(started||!data.timer||data.timer.quiet||data.timer.mode!==state?.timer?.mode)checkingInbox=false;
   if(state&&data.scope!==state.scope){
     closeRound();
     clearEarlier();
@@ -1142,11 +1458,12 @@ window.receive=data=>{
     selectMode('Focus');
     clearEarlier();
   } else if((selectionChanged||languageChanged||breaksChanged)&&!data.timer) selectMode(mode);
+  if(!requestedDate && selectedDay?.day.days && previousEnd!==ended &&
+     selectedDay.reportDate===quarterOf(data.date))requestPeriod(selectedDay.reportDate);
   previousEnd=ended;
   draw();
   if(page==='today')updateHistory();
-  if(returning)switchPage('rex');
-  else if(started&&page==='rex'&&quiet())switchPage('timer');
+  if(started&&page==='rex'&&quiet())switchPage('timer');
   else if(wasQuiet&&!quiet()&&page==='rex')loadRex();
   else if(page==='rex'&&handoffSince!=null&&settled&&!document.hidden)inbox();
   drawRunTimes();

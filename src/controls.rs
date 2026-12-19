@@ -196,6 +196,14 @@ fn menu_title(state: &State, now: i64, planned: Option<&Action>) -> String {
             }
             _ => (lang.pick("待機", "Ready"), focus),
         };
+        if state.attention.awaiting {
+            return if state.attention.incomplete {
+                lang.pick("Rex 未確認", "Rex unknown")
+            } else {
+                lang.pick("稼働待ち", "Waiting for work")
+            }
+            .into();
+        }
         return format!("{label} {minutes:02}:00");
     };
     let label = match (timer.since_ms, timer.mode) {
@@ -204,7 +212,7 @@ fn menu_title(state: &State, now: i64, planned: Option<&Action>) -> String {
         (_, mode) => mode.label(lang),
     };
     let mut title = format!("{label} {}", timer.clock(now));
-    if state.scope() != "off" && timer.tracking_since(now).is_some() {
+    if !timer.quiet && state.scope() != "off" && timer.tracking_since(now).is_some() {
         match timer.active(now) {
             Some(n) if !timer.agents.unavailable_hosts.is_empty() => {
                 title.push_str(&format!(" ×{n}+"))
@@ -253,6 +261,24 @@ mod tests {
         assert_eq!(menu_title(&state, 8100, None), "中断 24:58");
         state.config.language = crate::timer::Lang::En;
         assert_eq!(menu_title(&state, 9100, None), "Pause 24:58");
+    }
+
+    #[test]
+    fn hiding_activity_preserves_clock_and_audio() {
+        let mut state = State::default();
+        state.apply(Action::Quick, 100).unwrap();
+        let beat = beat_and_volume(&state, 1100);
+        assert!(menu_title(&state, 1100, None).contains('×'));
+        state
+            .apply(
+                Action::Quiet {
+                    mode: crate::timer::QuietMode::On,
+                },
+                1100,
+            )
+            .unwrap();
+        assert_eq!(menu_title(&state, 1100, None), "集中 24:59");
+        assert_eq!(beat_and_volume(&state, 1100), beat);
     }
 
     #[test]

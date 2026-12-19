@@ -344,7 +344,6 @@ impl Timeline {
         }
         for (work, kind) in &sample.reports {
             if !kind.waiting()
-                || !known.contains_agent(work)
                 || self
                     .waits
                     .iter()

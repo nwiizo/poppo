@@ -3,9 +3,16 @@ use clap::Subcommand;
 use jiff::{Timestamp, civil::Date, tz::TimeZone};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+mod attention;
+mod history;
+mod workload;
+pub use attention::valid_link;
+#[cfg(test)]
+mod attention_tests;
 mod ongoing;
 mod parallel;
 mod timeline;
+pub use history::{Period, Report, format_duration};
 use ongoing::Ongoing;
 pub use parallel::{Parallel, Source};
 pub use timeline::{Origin, OriginKind, ReportState, Timeline};
@@ -49,7 +56,25 @@ pub enum Action {
         /// 集中中に Rex の稼働記録がなければ、時間切れで待機に戻る
         #[arg(long)]
         stop_if_idle: Option<bool>,
+        /// 休憩明けは Working を確認するまで待機
+        #[arg(long)]
+        resume_on_work: Option<bool>,
+        /// 並列稼働の目安（0でオフ）
+        #[arg(long)]
+        parallel_limit: Option<u16>,
+        /// 継続稼働の目安（分、0でオフ）
+        #[arg(long)]
+        long_run_minutes: Option<u16>,
     },
+    /// 今回の集中・Flow だけ稼働表示を隠す
+    Quiet {
+        #[arg(value_enum)]
+        mode: QuietMode,
+    },
+    /// レビュー済みにして待ち一覧から外す
+    Reviewed { id: u64 },
+    /// 完了した作業に検証結果の HTTPS リンクを添付
+    Evidence { id: u64, url: String },
     /// 表示言語 / Display language
     Language { language: Lang },
     /// 秒針音の音量を設定（0 で消音）
@@ -110,6 +135,8 @@ pub enum Action {
         #[arg(short, long)]
         minutes: Option<u16>,
     },
+    /// 指定した集中・Flow を終了し、実測時間を残してレビューへ切替
+    SwitchReview { started_ms: i64 },
     /// 休憩を開始（通常は5分、長い休憩は15分）
     Break {
         #[arg(long, conflicts_with = "minutes")]
@@ -141,6 +168,13 @@ pub enum Mode {
     Break,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum QuietMode {
+    On,
+    Off,
+}
+
 impl Mode {
     pub fn label(self, lang: Lang) -> &'static str {
         match self {
@@ -154,6 +188,8 @@ impl Mode {
 
 #[derive(Serialize, Deserialize)]
 pub struct Timer {
+    #[serde(default)]
+    pub quiet: bool,
     #[serde(default)]
     pub timeline: Timeline,
     #[serde(default)]
@@ -455,19 +491,11 @@ impl Agents {
     }
 }
 
-#[derive(Default, Serialize)]
-pub struct Today<'a> {
-    pub focus_ms: i64,
-    pub review_ms: i64,
-    pub break_ms: i64,
-    pub completed: usize,
-    pub entries: Vec<&'a Entry>,
-}
-
-impl Today<'_> {
+impl Report<'_> {
     fn long_break_due(&self, config: &Config) -> bool {
-        self.completed > 0
+        self.totals.completed > 0
             && self
+                .totals
                 .completed
                 .is_multiple_of(usize::from(config.long_break_every))
     }
@@ -487,6 +515,9 @@ pub struct Config {
     pub auto_focus: bool,
     pub auto_start: bool,
     pub stop_if_idle: bool,
+    pub resume_on_work: bool,
+    pub parallel_limit: u16,
+    pub long_run_minutes: u16,
 }
 
 impl Default for Config {
@@ -503,12 +534,19 @@ impl Default for Config {
             auto_focus: true,
             auto_start: false,
             stop_if_idle: false,
+            resume_on_work: false,
+            parallel_limit: 0,
+            long_run_minutes: 0,
         }
     }
 }
 
 impl Config {
     pub fn validate(&self) -> Result<()> {
+        ensure!(
+            self.parallel_limit <= 100 && self.long_run_minutes <= 1440,
+            "parallel limit 0–100, long run 0–1440 min"
+        );
         ensure!(self.volume <= 100, "volume must be 0–100");
         ensure!(self.break_volume <= 100, "break_volume must be 0–100");
         for (field, minutes) in [
@@ -538,9 +576,11 @@ enum Finish {
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct State {
+    #[serde(default)]
+    pub attention: attention::Attention,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ongoing: Option<Ongoing>,
-    #[serde(default)]
+    #[serde(flatten, with = "saved_config")]
     pub config: Config,
     #[serde(default)]
     selected: String,
@@ -550,6 +590,8 @@ pub struct State {
     pub note: String,
     pub history: Vec<Entry>,
 }
+
+mod saved_config;
 
 #[derive(Serialize, Deserialize)]
 pub struct Task {
@@ -605,6 +647,7 @@ impl State {
         now: i64,
     ) -> Result<bool> {
         if self.timer.is_some()
+            || self.attention.awaiting
             || !self.config.auto_start
             || self.scope() == "off"
             || (self.scope() != "all" && self.scope() != session)
@@ -688,7 +731,12 @@ impl State {
         if mode == Mode::Review {
             self.ongoing = None;
         }
+        self.attention.start_segment();
+        if mode == Mode::Break {
+            self.attention.begin_break();
+        }
         self.timer = Some(Timer {
+            quiet: false,
             timeline: Timeline::started(OriginKind::Manual),
             long_break: false,
             started_ms: now,
@@ -714,8 +762,14 @@ impl State {
                 auto_focus,
                 auto_start,
                 stop_if_idle,
+                resume_on_work,
+                parallel_limit,
+                long_run_minutes,
             } => {
                 let next = Config {
+                    resume_on_work: resume_on_work.unwrap_or(self.config.resume_on_work),
+                    parallel_limit: parallel_limit.unwrap_or(self.config.parallel_limit),
+                    long_run_minutes: long_run_minutes.unwrap_or(self.config.long_run_minutes),
                     focus_minutes: focus.unwrap_or(self.config.focus_minutes),
                     short_break_minutes: short.unwrap_or(self.config.short_break_minutes),
                     long_break_minutes: long.unwrap_or(self.config.long_break_minutes),
@@ -727,8 +781,22 @@ impl State {
                 };
                 next.validate()?;
                 self.config = next;
+                if !self.config.resume_on_work {
+                    self.attention.awaiting = false;
+                }
                 Ok(())
             }
+            Quiet { mode } => {
+                let timer = self.running()?;
+                ensure!(
+                    matches!(timer.mode, Mode::Focus | Mode::Flow),
+                    "Focus or Flow required"
+                );
+                timer.quiet = matches!(mode, QuietMode::On);
+                Ok(())
+            }
+            Reviewed { id } => self.attention.reviewed(id),
+            Evidence { id, url } => self.attention.evidence(id, url),
             Toggle => {
                 let next = match &self.timer {
                     None => Quick,
@@ -756,6 +824,7 @@ impl State {
                     "all、off、または session:... を指定してください"
                 );
                 if self.config.scope != scope {
+                    self.attention.clear_transient();
                     self.ongoing = None;
                     if let Some(t) = self.timer.as_mut() {
                         t.timeline.change_scope(now);
@@ -839,6 +908,22 @@ impl State {
                 minutes.or(Some(self.focus_minutes())),
                 now,
             ),
+            SwitchReview { started_ms } => {
+                let timer = self.running()?;
+                ensure!(
+                    timer.started_ms == started_ms
+                        && matches!(timer.mode, Mode::Focus | Mode::Flow),
+                    "対象のタイマーが変わりました"
+                );
+                self.finish(now, Finish::Early)?;
+                self.apply(
+                    Review {
+                        task: None,
+                        minutes: None,
+                    },
+                    now,
+                )
+            }
             Review { task, minutes } => self.begin(
                 Mode::Review,
                 Some(task.unwrap_or_else(|| {
@@ -916,7 +1001,9 @@ impl State {
                 && self.scope() != "off"
                 && t.agents.working.is_empty();
             let continue_cycle = completed && !stopped_idle;
+            self.attention.returned = false;
             if !continue_cycle {
+                self.attention.active.clear();
                 self.ongoing = None;
             }
             self.history.push(Entry {
@@ -958,7 +1045,11 @@ impl State {
             self.finish(end, Finish::Deadline)?;
             expired = true;
             if was_break {
-                if self.config.auto_focus {
+                if self.scope() != "off" {
+                    self.attention
+                        .return_from_break(end, self.config.resume_on_work);
+                }
+                if self.config.auto_focus && !self.attention.awaiting {
                     self.apply(Action::Quick, now)?;
                     self.running()?.timeline = Timeline::started(OriginKind::AfterBreak);
                 }
@@ -968,31 +1059,8 @@ impl State {
         Ok(expired)
     }
 
-    pub fn today(&self, now: i64) -> Result<Today<'_>> {
-        self.day(local_date(now)?)
-    }
-
-    pub fn day(&self, day: Date) -> Result<Today<'_>> {
-        let tz = TimeZone::system();
-        let date = |ms| -> Result<Date> {
-            Ok(Timestamp::from_millisecond(ms)?.to_zoned(tz.clone()).date())
-        };
-        let mut report = Today::default();
-        for e in self.history.iter().rev() {
-            if date(e.ended_ms)? != day {
-                continue;
-            }
-            report.entries.push(e);
-            match e.mode {
-                Mode::Focus | Mode::Flow => report.focus_ms += e.elapsed_ms,
-                Mode::Review => report.review_ms += e.elapsed_ms,
-                Mode::Break => report.break_ms += e.elapsed_ms,
-            }
-            if e.completed && e.mode != Mode::Break {
-                report.completed += 1;
-            }
-        }
-        Ok(report)
+    pub fn today(&self, now: i64) -> Result<Report<'_>> {
+        self.report(Period::Day(local_date(now)?))
     }
 }
 
@@ -1059,7 +1127,7 @@ mod tests {
         assert!(state.ongoing.is_none());
         assert!(!state.expire(2_000_000).unwrap());
         assert_eq!(state.history.len(), 1);
-        let day = state.today(71_000).unwrap();
+        let day = state.today(71_000).unwrap().totals;
         assert_eq!((day.completed, day.focus_ms, day.break_ms), (1, 60_000, 0));
     }
 
@@ -1137,7 +1205,7 @@ mod tests {
         state.expire(now + 90_000).unwrap();
         assert_eq!(state.timer.as_ref().unwrap().mode, Mode::Break);
         state.expire(now + 390_000).unwrap();
-        let day = state.today(now + 390_000).unwrap();
+        let day = state.today(now + 390_000).unwrap().totals;
         assert_eq!(
             (day.completed, day.focus_ms, day.review_ms, day.break_ms),
             (1, 30_000, 60_000, 300_000)
