@@ -102,8 +102,8 @@ v0.1.1 以前を使っている場合は、自動更新に対応した版に一�
 | 完走して休憩 / Finish & take a break | ここまでの時間を記録し、完走回数を1回増やして休憩を開始 |
 | Rex | 集中・Flow 中は稼働中の全件を表示。「報告を見る」で確認待ちや完了を表示。名前から対象のペインへ移動 |
 | レビュー開始 | 待機中に Rex の一覧からレビューを開始。画面を切り替えずに残り時間を確認 |
-| 小窓の右上の設定ボタンまたは <kbd>⌘</kbd> + <kbd>,</kbd> | 別ウィンドウで設定。変更は自動保存 |
-| 設定で「完了」、Esc、<kbd>⌘</kbd> + <kbd>W</kbd>、または閉じるボタン | 記録や Rex から設定を開いた場合もタイマーに戻る |
+| 小窓の右上の設定ボタンまたは <kbd>⌘</kbd> + <kbd>,</kbd> | 今のデスクトップ（Space）に設定を別ウィンドウで開く。変更は自動保存 |
+| 設定で「完了」、Esc、<kbd>⌘</kbd> + <kbd>W</kbd>、または閉じるボタン | デスクトップを切り替えず、設定を開く前のタブに戻る |
 | 小窓で Esc・他のアプリへ移動 | 小窓や設定を閉じる。計測は継続 |
 | 記録 / History | 計測中と本日終了分を新しい順に表示。日付を選ぶと、その日に終了した記録を表示 |
 | Markdown をコピー / Copy Markdown | 表示中の日の記録をまとめてコピー。各回の「コピー」では、その計測だけをコピー |
@@ -380,12 +380,16 @@ macOS で Quint、Earnest、elan と[指定版の Lean](lean-toolchain) を使�
 ```sh
 lean -E hasSorry lean/RexStart.lean
 lean -E hasSorry lean/UpdateWindow.lean
+lean -E hasSorry lean/SettingsSpace.lean
+cargo test --locked --test reload -- --verify-spaces
 earnest verify --no-cache quint/rex_start.qnt
 earnest verify --no-cache quint/verification.qnt
 cargo test --locked --bin poppo replay_quint -- --ignored --show-output
 ```
 
 [Rex のモデル](quint/rex_start.qnt)では、1件のエージェントについて手動操作、通知の遅延、進捗の再送を扱う。[Lean の証明](lean/RexStart.lean)は期限を処理した後の任意の長さの有限な通知列を対象とする。休憩後に稼働を待つ設定では、稼働が0件の間は待機し、最初に確認した開始時刻を保つことも証明する。[自動更新のモデル](quint/verification.qnt)と[証明](lean/UpdateWindow.lean)では、15秒の待機と中断を扱う。[必須の7例](quint/required.txt)は、操作ごとに Rust と Lean の結果を照合する。実際の Rex の通信、時刻のない通知、macOS へのインストールは証明の範囲に含まれない。
+
+[設定ウィンドウの証明](lean/SettingsSpace.lean)では、設定の開閉と利用者によるデスクトップ・タブの選択を何度繰り返しても、最後に選んだデスクトップとタブが保たれることを検証する。WebKit テストで両ウィンドウの Space 設定と、タイマー・Rex・記録の各タブから設定を閉じたときの戻り先を読み取る。`--verify-spaces` を付けると、その結果が証明の前提を満たすか Lean で照合する。macOS 自体の切り替え動作は[実機で確認する](macos/UPDATES.md#check-settings-across-spaces)。
 
 記録の表示が遅いときは、記録がある日を選び、`poppo report --date YYYY-MM-DD --json` の出力をリポジトリの外に保存する。`POPPO_TEST_REPORT=/path/to/report.json cargo test --locked --test reload` で、日付の切り替え、以前の記録の追加、タイマーの更新を WebKit で各5回計測できる。出力にはペインのタイトルなどが含まれるため、外部に共有せず、確認後に削除する。
 

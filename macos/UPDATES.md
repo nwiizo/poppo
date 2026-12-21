@@ -49,6 +49,18 @@ tests. Use the actual executable at `Poppo.app/Contents/MacOS/poppo`.
   with normal Gatekeeper checks. Retain the previous known-good app and a
   private copy of the state before upgrading.
 
+### Check Settings across Spaces
+
+1. Open Settings on desktop A, close it and dismiss the panel. Switch to
+   desktop B and reopen Poppo from the menu bar without quitting the app.
+2. From Timer, Rex and a scrolled History view, open Settings using the gear
+   and Command-comma. Close it with Done, Escape, Command-W or the window
+   close button. Both windows must stay on B. Check that the previous tab
+   and scroll position are preserved and the timer keeps running.
+3. Repeat with a full-screen app and, when available, a second display.
+   Check that neither display changes desktop. If you deliberately switch
+   desktops, the next opening must follow your new desktop.
+
 ## Choose the distribution method
 
 Confirm the Git remote, exact commit, clean release checkout and intended tag.

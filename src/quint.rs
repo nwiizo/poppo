@@ -3,27 +3,9 @@
 use serde_json::Value;
 use std::{fs, path::Path, process::Command};
 
-// Only the test's typed integer and boolean lists enter each concrete proof.
-pub fn check_lean(case: &str, model: &str, equation: String) {
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("Replay.lean");
-    fs::write(
-        &file,
-        format!("{model}\nexample : {equation} := by decide\n"),
-    )
-    .unwrap();
-    let result = Command::new("lean")
-        .args(["-E", "hasSorry"])
-        .arg(&file)
-        .output()
-        .unwrap();
-    assert!(
-        result.status.success(),
-        "{case}: {}{}",
-        String::from_utf8_lossy(&result.stdout),
-        String::from_utf8_lossy(&result.stderr)
-    );
-}
+#[path = "lean.rs"]
+mod lean;
+pub use lean::check_lean;
 
 pub fn replay(model: &str, cases: &[&str], check: impl Fn(&str, &[Value])) {
     let temp = tempfile::tempdir().unwrap();

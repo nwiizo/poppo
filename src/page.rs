@@ -1,7 +1,8 @@
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSAutoresizingMaskOptions, NSColor, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
-    NSVisualEffectState, NSVisualEffectView, NSWindowOrderingMode,
+    NSVisualEffectState, NSVisualEffectView, NSWindowCollectionBehavior as Behavior,
+    NSWindowOrderingMode,
 };
 use std::borrow::Cow;
 use tao::dpi::LogicalSize;
@@ -28,6 +29,15 @@ impl Page {
     // outside the document so a reload or a resize keeps the same material.
     pub fn style(self, view: &WebView, mtm: MainThreadMarker) {
         let window = view.ns_window();
+        // Both windows are reused across Spaces. Set this before either one
+        // takes focus so AppKit brings it to the user's current desktop.
+        let mut behavior = window.collectionBehavior();
+        behavior.remove(
+            Behavior::CanJoinAllSpaces | Behavior::FullScreenPrimary | Behavior::FullScreenNone,
+        );
+        behavior.insert(Behavior::MoveToActiveSpace | Behavior::FullScreenAuxiliary);
+        window.setCollectionBehavior(behavior);
+
         let Some(content) = window.contentView() else {
             return;
         };

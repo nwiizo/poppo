@@ -1252,8 +1252,8 @@ function request(request,background=false) {
 }
 function loadRex() {request({op:'sessions'})}
 window.panelOpened=from=>{
+  if(from==='settings')return;
   closePopup();
-  if(from==='settings'){switchPage('timer');return}
   if(checkingInbox){checkingInbox=false;draw()}
   if(page==='rex'&&state&&state.scope!=='off')loadRex();
 };

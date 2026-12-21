@@ -3,11 +3,16 @@
 #[path = "../src/page.rs"]
 mod page;
 
+#[cfg(target_os = "macos")]
+#[path = "../src/lean.rs"]
+mod lean;
+
 #[cfg(not(target_os = "macos"))]
 fn main() {}
 
 #[cfg(target_os = "macos")]
 fn main() -> anyhow::Result<()> {
+    use objc2_app_kit::NSWindowCollectionBehavior as Behavior;
     use page::Page;
     use serde_json::{Value, json};
     use std::time::{Duration, Instant};
@@ -20,11 +25,15 @@ fn main() -> anyhow::Result<()> {
         },
         window::WindowBuilder,
     };
+    use wry::WebViewExtMacOS;
     let mut event_loop = EventLoopBuilder::<String>::with_user_event().build();
     event_loop.set_activation_policy(ActivationPolicy::Prohibited);
     let build = |page: Page| -> anyhow::Result<_> {
         let window = WindowBuilder::new()
             .with_visible(false)
+            .with_decorations(page == Page::Settings)
+            .with_resizable(false)
+            .with_always_on_top(page == Page::Panel)
             .with_inner_size(page.size())
             .build(&event_loop)?;
         let proxy = event_loop.create_proxy();
@@ -38,9 +47,8 @@ fn main() -> anyhow::Result<()> {
             &web,
             objc2::MainThreadMarker::new().expect("WebKit main thread"),
         );
+        let host = web.ns_window();
         if page == Page::Panel {
-            use wry::WebViewExtMacOS;
-            let host = web.ns_window();
             let layer = host
                 .contentView()
                 .and_then(|view| view.layer())
@@ -460,14 +468,40 @@ fn main() -> anyhow::Result<()> {
                         web.evaluate_script(&format!("({})({})", include_str!("history.js"), json!(entries)))
                             .expect("History navigation");
                         web.evaluate_script(r#"
+                            const returned={};
+                            function returnFromSettings(tab) {
+                                // The native close handler refreshes the snapshot first.
+                                window.receive({...state,now:state.now+1000});
+                                window.panelOpened('settings');
+                                const visible=[...document.querySelectorAll('main > section')].filter(s=>!s.hidden);
+                                if(visible.length!==1)throw Error('Expected one visible tab');
+                                returned[tab]=visible[0].id;
+                                window.panelOpened('settings');
+                                if(visible[0].hidden)throw Error('Repeated return changed tabs');
+                            }
                             // Given History, a normal reopen preserves the tab.
                             document.querySelector('[data-page="today"]').click();
                             window.panelOpened();
-                            const keptHistory=!$('today').hidden;
-                            // When Settings closes, the running clock is visible again.
+                            // Always exercise a scrolled past day, even with a one-entry report.
+                            const past=Array.from({length:12},(_,i)=>({
+                                mode:'Focus',task:'Poppo',completed:true,started_ms:6000000-i*60000,ended_ms:6060000-i*60000,
+                                elapsed_ms:60000,agents:{working:[],panes:{},sessions:{}}
+                            }));
+                            showDay({reportDate:'2026-12-16',day:{...state.today,entries:past}});
+                            const list=document.querySelector('main');
+                            list.scrollTop=80;
+                            const offset=list.scrollTop;
+                            returnFromSettings('today');
+                            const keptHistory=!$('today').hidden&&offset>0&&list.scrollTop===offset&&
+                                $('reportDate').value==='2026-12-16';
+                            showToday();
+                            switchPage('rex');
+                            returnFromSettings('rex');
+                            switchPage('timer');
+                            // Closing Settings from Timer shows the running clock.
                             window.receive({...state,timer:{mode:'Break',clock:'04:12',started_ms:state.now,elapsed:48}});
-                            window.panelOpened('settings');
-                            send('settingsReturn',{keptHistory, clock:$('clock').textContent,
+                            returnFromSettings('timer');
+                            send('settingsReturn',{returned,keptHistory, clock:$('clock').textContent,
                                 timer:!$('timer').hidden && $('today').hidden && $('clock').getClientRects().length>0});
                         "#).expect("Return from Settings");
                         web.evaluate_script(include_str!("attention.js")).expect("Attention after a break");
@@ -555,9 +589,43 @@ fn main() -> anyhow::Result<()> {
         "Escape in panel, Done/Command-W/Escape in Settings {closed:?} and Rex refresh {refreshed}"
     );
     assert_eq!(updates, [json!(true), json!(false)]);
+    let policy = |web: &wry::WebView, page: Page| {
+        let flags = web.ns_window().collectionBehavior();
+        assert!(!flags.contains(Behavior::CanJoinAllSpaces), "{page:?}");
+        let follows = flags.contains(Behavior::MoveToActiveSpace);
+        let auxiliary = flags.contains(Behavior::FullScreenAuxiliary);
+        assert!(
+            follows && auxiliary,
+            "{page:?} must follow the active Space: {flags:?}"
+        );
+        (follows, auxiliary)
+    };
+    let panel_policy = policy(&panel, Page::Panel);
+    let settings_policy = policy(&settings, Page::Settings);
+    if std::env::args().any(|arg| arg == "--verify-spaces") {
+        let restored = |from: &str| match settings_return["returned"][from].as_str() {
+            Some("timer") => ".timer",
+            Some("rex") => ".rex",
+            Some("today") => ".history",
+            other => panic!("Invalid tab after closing Settings from {from}: {other:?}"),
+        };
+        lean::check_lean(
+            "SettingsSpace.all_steps",
+            include_str!("../lean/SettingsSpace.lean"),
+            format!(
+                "SettingsSpace.safe ⟨{panel_policy:?}, {settings_policy:?}, fun t => match t with
+                 | .timer => {} | .rex => {} | .history => {}⟩ = true",
+                restored("timer"),
+                restored("rex"),
+                restored("today")
+            ),
+        );
+        eprintln!("Lean verified the native window policies and all three WebKit return tabs");
+    }
     assert_eq!(
         settings_return,
-        json!({"kind":"settingsReturn","keptHistory":true,"clock":"04:12","timer":true})
+        json!({"kind":"settingsReturn","keptHistory":true,"clock":"04:12","timer":true,
+            "returned":{"timer":"timer","rex":"rex","today":"today"}})
     );
     assert_eq!(appearances, [json!("light"), json!("dark"), json!("auto")]);
     assert_eq!(

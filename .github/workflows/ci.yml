@@ -25,6 +25,10 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - run: cargo test --locked --workspace --all-targets
+      - name: Check Settings window behavior against the Lean model
+        run: |
+          command -v lean || brew install elan-init
+          cargo test --locked --test reload -- --verify-spaces
       - name: Build and verify both macOS architectures
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin

@@ -101,8 +101,8 @@ During Focus or Flow, Poppo keeps requests out of view. When you’re ready, ope
 | Finish & take a break | Log the time you spent, count the session as complete and start a break |
 | Click a pane name | Open the matching Rex pane, when available |
 | History | Choose a day, inspect the activity timeline or copy a Markdown report |
-| Settings button at the top right or <kbd>⌘</kbd> + <kbd>,</kbd> | Open Settings in a separate window |
-| Done, Escape, <kbd>⌘</kbd> + <kbd>W</kbd> or the close button in Settings | Return to the Timer tab, even when you opened Settings from History or Rex |
+| Settings button at the top right or <kbd>⌘</kbd> + <kbd>,</kbd> | Open Settings in a separate window on the current macOS desktop (Space) |
+| Done, Escape, <kbd>⌘</kbd> + <kbd>W</kbd> or the close button in Settings | Return to the tab you were using without switching desktops |
 | Escape in the panel or switch to another app | Dismiss Poppo and keep timing |
 
 Focus defaults to 25 minutes followed by a five-minute break. Every fifth completed round of the day gets a 15-minute break. A cuckoo calls once for a short break, twice for a long one and once when a break ends. Focus resumes automatically after a break unless you disable that option.
@@ -297,12 +297,16 @@ On macOS, install Quint, Earnest and elan with the pinned [Lean version](lean-to
 ```sh
 lean -E hasSorry lean/RexStart.lean
 lean -E hasSorry lean/UpdateWindow.lean
+lean -E hasSorry lean/SettingsSpace.lean
+cargo test --locked --test reload -- --verify-spaces
 earnest verify --no-cache quint/rex_start.qnt
 earnest verify --no-cache quint/verification.qnt
 cargo test --locked --bin poppo replay_quint -- --ignored --show-output
 ```
 
 The [Rex model](quint/rex_start.qnt) covers manual controls, delayed reports and repeated progress for one tracked agent. [Lean](lean/RexStart.lean) checks arbitrary finite sequences of timestamped reports after deadlines have been settled. The same Lean file proves that the optional post-break policy waits through empty samples and keeps the first confirmed start time across later samples. The [update model](quint/verification.qnt) and [its proof](lean/UpdateWindow.lean) cover the 15-second idle window and interruptions. The verifier compares each step of [seven required examples](quint/required.txt) with Rust and Lean. Live Rex delivery, reports without timestamps and macOS installation are outside the proofs.
+
+The [Settings proof](lean/SettingsSpace.lean) covers any number of opens, returns and user-initiated changes of desktop or tab. The WebKit test reads both native windows’ Space policies and the return tab for Timer, Rex and History. With `--verify-spaces`, Lean checks those observations against the proof’s assumptions. Actual desktop switching by macOS requires a [manual check](macos/UPDATES.md#check-settings-across-spaces).
 
 To reproduce a slow History view, save a nonempty day from `poppo report --date YYYY-MM-DD --json` outside the repository. Run `POPPO_TEST_REPORT=/path/to/report.json cargo test --locked --test reload`. WebKit measures five date changes, page loads and timer refreshes. The report may contain private pane titles. Keep it local and delete it after testing.
 

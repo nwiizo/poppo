@@ -716,7 +716,7 @@ pub fn launch() -> Result<()> {
                 preferences.window.set_visible(false);
                 blur = None;
                 deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
-                show_panel(&window, &mut view, controls.tray.rect(), PanelOpen::FromSettings);
+                show_panel(&window, &mut view, None, PanelOpen::FromSettings);
             } else if id == window.id() {
                 window.set_visible(false);
             }

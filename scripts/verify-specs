@@ -2,6 +2,7 @@
 # From the repository root on macOS: rust-harness check . --verify scripts/verify-specs
 # The parent has already verified quint/verification.qnt and the C4 guide.
 set -eu
+cargo test --locked --test reload -- --verify-spaces
 rust-harness quint quint/rex_start.qnt
 log=$(mktemp "${TMPDIR:-/tmp}/poppo-replay.XXXXXXXX")
 trap 'rm -f "$log"' EXIT
