@@ -238,10 +238,10 @@ fn main() -> anyhow::Result<()> {
                             document.querySelector('#history .copyEntry')?.click();
                             document.querySelector('#history .jump')?.click();
                             window.receive({focusError:'closed'});
-                            document.querySelectorAll('#roadmap .agentTrack .jump')[1]?.click();
+                            document.querySelectorAll('#activityTimeline .agentTrack .jump')[1]?.click();
                             window.receive({focusError:'closed'});
-                            const tracks = document.querySelectorAll('#roadmap .agentTrack');
-                            const bars = [...document.querySelectorAll('#roadmap .agentTrack .track button')];
+                            const tracks = document.querySelectorAll('#activityTimeline .agentTrack');
+                            const bars = [...document.querySelectorAll('#activityTimeline .agentTrack .track button')];
                             const widths = bars.map(b=>b.getBoundingClientRect().width);
                             bars[1]?.click();
                             window.ipc.postMessage(JSON.stringify({kind:'activity',visible,
@@ -252,9 +252,10 @@ fn main() -> anyhow::Result<()> {
                                 hideStart:startButton.hidden,text:info?.innerText,
                                 details:document.getElementById('history').innerText,
                                 history:!document.getElementById('today').hidden}));
+                            document.getElementById('popupDone')?.click();
                             const oldTimer={mode:'Break',task:'休憩',started_ms:-36000000,ended_ms:-35400000,elapsed_ms:600000,completed:true};
                             window.receive({...state,today:{...state.today,entries:[oldTimer]}});
-                            const segments=()=>document.querySelectorAll('#roadmap .track button').length;
+                            const segments=()=>document.querySelectorAll('#activityTimeline .track button').length;
                             const latest=segments();
                             document.getElementById('range')?.click();
                             const full=segments();
@@ -285,7 +286,8 @@ fn main() -> anyhow::Result<()> {
                             tallCard.style.minHeight='800px';
                             document.getElementById('details').click();
                             const detailStart=document.activeElement?.dataset.start;
-                            const headingVisible=tallCard.getBoundingClientRect().top>=document.querySelector('main').getBoundingClientRect().top-1;
+                            const headingVisible=tallCard.getBoundingClientRect().top>=document.getElementById('popupScroll')?.getBoundingClientRect().top-1;
+                            document.getElementById('popupDone')?.click();
                             const countBars=document.querySelectorAll('.agentTrack .track button').length;
                             const labelWidth=document.querySelector('.agentTrack .mapName')?.getBoundingClientRect().width;
                             const compact=document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth;
@@ -399,6 +401,7 @@ fn main() -> anyhow::Result<()> {
                             const controls=document.getElementById('controls');
                             const ready=controls.querySelectorAll('button:not([hidden])').length===1&&!startButton.hidden;
                             const pausedModes=[];
+                            const tickControls=[];
                             const endLabels=[];
                             for(const mode of ['Focus','Flow','Review','Break']){
                                 const language=mode==='Focus'?'ja':'en';
@@ -408,6 +411,7 @@ fn main() -> anyhow::Result<()> {
                                     const buttons=[...controls.querySelectorAll('button:not([hidden])')];
                                     const center=buttons[1];
                                     checkTimer(mode+(paused?' paused':' running'));
+                                    tickControls.push(document.getElementById('volume').getClientRects().length>0);
                                     const bounds=center?.getBoundingClientRect();
                                     const fits=buttons.every(b=>b.scrollWidth<=b.clientWidth);
                                     if(!paused){
@@ -424,7 +428,7 @@ fn main() -> anyhow::Result<()> {
                                 }
                                 pausedModes.push(labels);
                             }
-                            send('resumePanel',{ready,pausedModes,endLabels});
+                            send('resumePanel',{ready,pausedModes,endLabels,tickControls});
                             const timeline={origin:{kind:'working',pane:'ポッポ実装'},pauses:[{started_ms:21000,ended_ms:31000}],
                                 changes:[{work,state:'done'},{work:runs[1],state:'permission'}],
                                 waits:[{work:{...work,at_ms:34000},kind:'permission',ended_ms:36000,resolved:true}],
@@ -478,15 +482,23 @@ fn main() -> anyhow::Result<()> {
                                 theme('light').click();
                                 theme('dark').click();
                             }
-                            send('layoutCheck',{name:'settings',fits:document.documentElement.scrollWidth<=innerWidth,
-                                overflow:document.documentElement.scrollHeight-innerHeight});
-                            window.receive({updates:'off'});
+                            window.receive({updates:'off',version:'1.2.3',build:'456'});
+                            const version=()=>document.getElementById('version')?.innerText;
+                            const ja=version();
+                            const fits=()=>document.documentElement.scrollWidth<=innerWidth &&
+                                document.documentElement.scrollHeight<=innerHeight;
+                            const fitsJa=fits();
                             if(!updater.checked&&updater.closest('label').innerText.includes('自動更新'))updater.click();
-                            window.receive({updates:'pending'});
+                            window.receive({updates:'pending',version:'1.2.3',build:'456'});
                             window.receive({...preferences,language:'en'});
+                            send('layoutCheck',{name:'settings',fits:fitsJa&&fits(),
+                                ja,en:version(),
+                                tickControls:document.querySelectorAll('input[type=range]').length,
+                                overflow:document.documentElement.scrollHeight-innerHeight});
                             if(theme('dark')?.checked)theme('auto').click();
                             if(updater.checked&&updater.closest('label').innerText.includes('idle'))updater.click();
-                            window.receive({updates:'unavailable'});
+                            window.receive({updates:'unavailable',version:'1.2.3',build:null});
+                            if(version()!=='Version 1.2.3')send('scriptError',{message:'Missing standalone version'});
                             updater.click();
                             window.receive(preferences);
                             const auto=document.getElementById('auto_focus');
@@ -558,6 +570,11 @@ fn main() -> anyhow::Result<()> {
     for layout in &layouts {
         assert_eq!(layout["fits"], true, "{layout}");
         assert_eq!(layout["overflow"], 0, "{layout}");
+        if layout["name"] == "settings" {
+            assert_eq!(layout["tickControls"], 1);
+            assert_eq!(layout["ja"], "バージョン 1.2.3（ビルド 456）");
+            assert_eq!(layout["en"], "Version 1.2.3 (build 456)");
+        }
         if layout["name"] != "settings" && layout["name"] != "rex" {
             assert_eq!(layout["centered"], true, "{layout}");
             assert_eq!(layout["readable"], true, "{layout}");
@@ -571,6 +588,9 @@ fn main() -> anyhow::Result<()> {
     assert_eq!(history["correct"], true);
     assert_eq!(history["stable"], true);
     assert_eq!(history["quarter"], true, "{history}");
+    for (name, passed) in history["popups"].as_object().expect("popup checks") {
+        assert_eq!(passed, true, "History pop-up {name}: {history}");
+    }
     assert_eq!(
         login,
         [
@@ -688,6 +708,10 @@ fn main() -> anyhow::Result<()> {
     ];
     assert_eq!(starts, expected.map(|action| (action.clone(), action)));
     assert_eq!(resume_panel["ready"], true, "{resume_panel}");
+    assert_eq!(
+        resume_panel["tickControls"],
+        json!([true, true, true, true, false, false, false, false])
+    );
     if seconds["reduced"] == true {
         assert_eq!(seconds["motion"], json!([0, 0]));
     } else {

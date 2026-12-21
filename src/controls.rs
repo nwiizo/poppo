@@ -230,8 +230,7 @@ fn beat_and_volume(state: &State, now: i64) -> (Option<(i64, i64)>, u8) {
     };
     let volume = match timer.mode {
         Mode::Focus | Mode::Flow => state.sound_level(),
-        Mode::Break => state.config.break_volume,
-        Mode::Review => return (None, 0),
+        Mode::Break | Mode::Review => return (None, 0),
     };
     (
         timer
@@ -282,7 +281,7 @@ mod tests {
     }
 
     #[test]
-    fn both_break_lengths_tick_until_paused_without_tracking_rex() {
+    fn breaks_never_schedule_ticks_even_with_legacy_volume_or_after_resume() {
         for long in [false, true] {
             let mut state = State::default();
             state
@@ -294,13 +293,13 @@ mod tests {
                     100,
                 )
                 .unwrap();
-            assert_eq!(beat_and_volume(&state, 1100), (Some((100, 1)), 0));
+            state.config.break_volume = 100;
+            assert_eq!(beat_and_volume(&state, 1100), (None, 0));
             assert!(state.timer.as_ref().unwrap().tracking_since(1100).is_none());
             state.apply(Action::Toggle, 1200).unwrap();
             assert_eq!(beat_and_volume(&state, 2100).0, None);
-            state.config.break_volume = 25;
             state.apply(Action::Toggle, 3100).unwrap();
-            assert_eq!(beat_and_volume(&state, 4100), (Some((3100, 2)), 25));
+            assert_eq!(beat_and_volume(&state, 4100), (None, 0));
         }
     }
     #[test]

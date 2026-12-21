@@ -1,12 +1,18 @@
 [package]
 name = "poppo"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 rust-version = "1.92"
 publish = false
 description = "Rex で集中・休憩・レビューを切り替えるポモドーロタイマー"
 repository = "https://github.com/nwiizo/poppo"
 license = "MIT"
+
+[profile.profiling]
+inherits = "release"
+debug = "line-tables-only"
+split-debuginfo = "packed"
+strip = "none"
 
 [dependencies]
 anyhow = "1"

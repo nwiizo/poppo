@@ -35,7 +35,7 @@ Read `poppo settings` before changing preferences. Change only the requested val
 - **Stop after an empty focus round** — `poppo settings --stop-if-idle true` saves a timed-out round and skips the break when tracking recorded no Working activity. This includes failed observations. Check `stopped_idle` and coverage before explaining the result.
 - **Start focus after a break** — `poppo settings --auto-focus true`. With tracking enabled, `poppo settings --resume-on-work true` takes precedence and waits for confirmed Working activity. A null timer with `attention.awaiting` is waiting. Preserve this preference unless asked to change it.
 - **Activity hints** — `poppo settings --parallel-limit 3 --long-run-minutes 45` highlights limits in Rex. Each defaults to zero (off). `poppo quiet on` hides activity for this Focus or Flow timer and keeps recording.
-- **Timing and sound** — `poppo settings --focus 25 --short 5 --long 15 --every 5`, `poppo sound 30` for focus and Flow, `poppo sound 0 --breaks` for silent break ticking. Tick volume is separate from the cuckoo cues.
+- **Timing and sound** — `poppo settings --focus 25 --short 5 --long 15 --every 5`, `poppo sound 30` for Focus and Flow. Ticking stops during breaks, reviews and pauses. `poppo sound 0` mutes ticking and keeps the cuckoo cues at the start and end of each break.
 - **Language** — `poppo language en` or `poppo language ja`.
 
 ## Report sessions
@@ -65,5 +65,6 @@ Use `timeline.origin` for the trigger, `pauses` for interruptions, `waits` for i
 - `at_ms == started_ms` indicates work present at the start. Use `agents.sessions`, `panes`, `titles`, `names` and each record's `title` for display. A run's `span.rounds` and `span.since_ms` can include work across breaks. Exclude break time from human focus totals.
 - For current reports on participants, use `poppo inbox --current`, `--last` or `--started-ms STARTED_MS`. Add `--pending` for input, approval and errors. A missing report (`unreported`) or failed query (`unavailable`) cannot establish completion. The latest `title` may differ from `recorded_name`.
 - Respect the tracking scope. Use `poppo sessions` to identify sessions, `poppo inbox --session SESSION_ID` for a specific scope or `--session all` for all hosts. Avoid automatic queries when tracking is off. Use `poppo scan` to refresh on request.
+- When `unavailable_hosts` is present, report the count as partial. Check `poppo sessions` for per-host `remote_issues`. Summarize the category and duration without exposing private endpoint details. A successful CLI check alone does not establish that the menu bar app has network access.
 - Preserve the full remote suffix in `session:…@host`. When asked to open a pane, use `poppo jump --session SESSION_ID BLOCK_ID` with its exact IDs. Never substitute a similarly named pane. Switching sessions requires Rex Remote Control.
 - To name a pane in one saved session, use `poppo label --started-ms STARTED_MS --block BLOCK_ID "Work name"`. This only changes the Poppo record.

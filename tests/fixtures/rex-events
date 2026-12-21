@@ -1,8 +1,72 @@
 #!/bin/sh
-# Offline Rex CLI fixture for the Monitor test. Only events may start work.
+# Offline Rex CLI fixture. Without opt-in data only events can start work.
 set -eu
+if test -n "${POPPO_TEST_REMOTE:-}"; then
+    test "$1" = --autostart=false || exit 1
+    case "$3" in
+        hosts)
+            test "$2" = --timeout=2s || exit 1
+            printf '%s\n' '{"hosts":[{"host":{"label":"lab"}}]}'
+            exit 0 ;;
+        ls)
+            test "$2" = --timeout=2s || exit 1
+            printf '%s\n' '{"sessions":[{"session_id":"session:desk"}]}'
+            exit 0 ;;
+        -S)
+            test "$4" = lab || exit 1
+            case "$POPPO_TEST_REMOTE" in
+                recover)
+                    case "$5" in
+                        ls)
+                            test "$2" = --timeout=8s || exit 1
+                            echo list >> "$POPPO_HOME/attempts"
+                            test -f "$POPPO_HOME/connected" || exit 4
+                            printf '%s\n' '{"sessions":[{"session_id":"session:remote","label":"Remote"}]}' ;;
+                        do)
+                            test "$2" = --timeout=2s && test "$7" = session:remote || exit 1
+                            printf '%s\n' '{"blocks":[{"block_id":"block:remote","creator_name":"com.superlogical.terminal","poppo_status":{"records":[{"app":"codex","state":"working"}]}}]}' ;;
+                        events)
+                            test "$2" = --timeout=8s || exit 1
+                            echo events >> "$POPPO_HOME/events" ;;
+                        *) exit 1 ;;
+                    esac
+                    exit 0 ;;
+                unreachable)
+                    echo 'ssh: connect to host PRIVATE_MACHINE port 22: No route to host' >&2
+                    exit 4 ;;
+                slow)
+                    if test "$2" = --timeout=2s; then echo 'timed out' >&2; exit 4; fi
+                    test "$5" = ls || exit 1
+                    printf '%s\n' '{"sessions":[{"session_id":"session:remote"}]}'
+                    exit 0 ;;
+            esac ;;
+    esac
+fi
 case "$3" in
-    ls) printf '%s\n' '{"sessions":[]}' ;;
+    ls)
+        if test -n "${POPPO_TEST_BATCH:-}"; then
+            printf '%s\n' '{"sessions":[{"session_id":"session:test","label":"Project"}]}'
+        else
+            printf '%s\n' '{"sessions":[]}'
+        fi
+        ;;
+    do)
+        if test "${POPPO_TEST_REMOTE:-}" = recover; then
+            printf '%s\n' '{"blocks":[{"block_id":"block:desk","creator_name":"com.superlogical.terminal","poppo_status":{"records":[{"app":"claude","state":"working"}]}}]}'
+            exit 0
+        fi
+        test "$4" = "-s" && test "$5" = session:test && test "$6" = "-e" || exit 1
+        printf '%s\n' "$POPPO_TEST_BATCH"
+        ;;
+    block)
+        case "$4" in
+            ls) printf '%s\n' "$POPPO_TEST_BLOCKS" ;;
+            call)
+                test "$8" = block:a && test "$9" = program_status || exit 1
+                printf '%s\n' '{"records":[{"app":"codex","state":"working"}]}'
+                ;;
+        esac
+        ;;
     events) printf '%s\n' "$POPPO_TEST_EVENT" ;;
     *) exit 1 ;;
 esac

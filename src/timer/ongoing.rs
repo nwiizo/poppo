@@ -83,6 +83,13 @@ impl Ongoing {
 
 impl State {
     #[cfg(target_os = "macos")]
+    pub(crate) fn can_defer_scan(&self, now: i64) -> bool {
+        // Leave room for the next poll and its replies before runs go stale.
+        self.ongoing.as_ref().is_some_and(|o| !o.missed)
+            && self.can_reuse_remote(now.saturating_add(MAX_GAP_MS / 2))
+    }
+
+    #[cfg(target_os = "macos")]
     pub(crate) fn can_reuse_remote(&self, now: i64) -> bool {
         self.ongoing.as_ref().is_some_and(|o| !o.stale(now))
             && self
@@ -188,9 +195,15 @@ impl State {
         if self.observing_since(now) != Some(since) {
             return Ok(false);
         }
+        // Reject a replay before it can change any timeline or trigger a save.
+        // Late snapshots can still contain unseen work in other panes.
+        let stale = self.attention.stale(&source);
+        if stale && !matches!(source, Source::Snapshot(_)) {
+            return Ok(false);
+        }
         let on_break = self.timer.as_ref().is_some_and(|t| t.mode == Mode::Break);
         let resuming = self.attention.awaiting
-            && !self.attention.stale(&source)
+            && !stale
             && sample
                 .working
                 .iter()
@@ -280,6 +293,29 @@ mod tests {
             ..Agents::default()
         };
         assert!(state.observe(since, sample, Source::Snapshot(now), now));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn recent_observations_allow_one_poll_to_be_skipped_without_extending_a_run() {
+        let mut state = State::default();
+        state.apply(Action::Quick, 1000).unwrap();
+        assert!(!state.can_defer_scan(1000));
+        snapshot(&mut state, 1100, &["codex"]);
+        assert!(state.can_defer_scan(6100));
+        assert!(!state.can_defer_scan(11100));
+        assert_eq!(state.timer.as_ref().unwrap().active(16101), None);
+
+        let missing = Agents {
+            missed: true,
+            ..Agents::default()
+        };
+        state.observe(1000, missing, Source::Snapshot(17000), 17000);
+        assert!(!state.can_defer_scan(17001));
+        snapshot(&mut state, 18000, &[]);
+        assert!(state.can_defer_scan(18001));
+        state.apply(Action::Pause, 19000).unwrap();
+        assert!(!state.can_defer_scan(19001));
     }
 
     #[test]

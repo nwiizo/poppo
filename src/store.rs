@@ -1,7 +1,7 @@
 use std::{
     env,
     fs::{self, File},
-    io::ErrorKind,
+    io::{BufWriter, ErrorKind, Write},
     path::{Path, PathBuf},
 };
 
@@ -66,27 +66,31 @@ pub fn scan() -> Result<()> {
     } else {
         Default::default()
     };
-    scan_state(&state, since, &hosts, false)
+    scan_state(&state, since, &hosts, &Default::default(), false).map(drop)
 }
 
 pub(crate) fn scan_state(
     state: &State,
     since: i64,
     hosts: &std::collections::BTreeSet<String>,
+    deferred: &std::collections::BTreeSet<String>,
     reuse_remote: bool,
-) -> Result<()> {
+) -> Result<Vec<String>> {
     let start = Timestamp::now().as_millisecond();
     let scope = state.scope();
     let origin = state
         .timer
         .as_ref()
         .and_then(|timer| timer.timeline.origin.as_ref());
-    let mut sample = crate::rex::observe(scope, since, state.watched_panes(), hosts, origin);
+    let mut sample =
+        crate::rex::observe(scope, since, state.watched_panes(), hosts, deferred, origin);
     capture_titles(state, &mut sample, since);
     if reuse_remote {
         state.include_remote(&mut sample, start);
     }
-    record(scope, since, sample, Source::Snapshot(start))
+    let unavailable = sample.unavailable_hosts.clone();
+    record(scope, since, sample, Source::Snapshot(start))?;
+    Ok(unavailable)
 }
 
 // A pane label ("shell" by default) and the title set by its program are
@@ -174,7 +178,7 @@ fn load_file(path: &Path) -> Result<Option<State>> {
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e).with_context(|| path.display().to_string()),
     };
-    let state: State = serde_json::from_slice(&bytes).with_context(|| {
+    let mut state: State = serde_json::from_slice(&bytes).with_context(|| {
         format!(
             "{} を読み取れません。元のファイルは保持しました",
             path.display()
@@ -186,6 +190,9 @@ fn load_file(path: &Path) -> Result<Option<State>> {
             path.display()
         )
     })?;
+    // Older clients expect this key in saved settings. Normalize it only
+    // after validation so invalid files still fail without being overwritten.
+    state.config.break_volume = 0;
     Ok(Some(state))
 }
 
@@ -213,7 +220,7 @@ fn transaction_in(
     let (expired, changed) = change(&mut state, now)?;
     if expired || changed || migrated {
         let mut tmp = NamedTempFile::new_in(dir)?;
-        serde_json::to_writer(&mut tmp, &state)?;
+        write_state(&mut tmp, &state)?;
         tmp.as_file().sync_all()?;
         tmp.persist(path)?;
     }
@@ -222,4 +229,69 @@ fn transaction_in(
         now,
         expired,
     })
+}
+
+fn write_state(out: impl Write, state: &State) -> Result<()> {
+    // Keep memory bounded as history grows. Propagate flush failures before
+    // syncing and atomically replacing the last good file.
+    let mut writer = BufWriter::with_capacity(64 * 1024, out);
+    serde_json::to_writer(&mut writer, state)?;
+    writer.flush()?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct Sink {
+        data: Vec<u8>,
+        writes: usize,
+        fail_flush: bool,
+    }
+
+    impl Write for Sink {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.writes += 1;
+            self.data.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            if self.fail_flush {
+                return Err(std::io::Error::other("flush failed"));
+            }
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn save_batches_history_without_changing_the_file_format() {
+        let mut state = State::default();
+        for i in 1..=500 {
+            state.apply(Action::Quick, i * 2000).unwrap();
+            state
+                .apply(Action::Stop { note: None }, i * 2000 + 1000)
+                .unwrap();
+        }
+        let mut out = Sink::default();
+        write_state(&mut out, &state).unwrap();
+        assert_eq!(state.history.len(), 500);
+        assert_eq!(out.data, serde_json::to_vec(&state).unwrap());
+        assert!(
+            out.writes <= out.data.len().div_ceil(4096),
+            "{} writes",
+            out.writes
+        );
+    }
+
+    #[test]
+    fn flush_errors_prevent_publishing_a_partial_save() {
+        let out = Sink {
+            fail_flush: true,
+            ..Sink::default()
+        };
+        assert!(write_state(out, &State::default()).is_err());
+    }
 }

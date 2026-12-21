@@ -77,11 +77,11 @@ pub enum Action {
     Evidence { id: u64, url: String },
     /// 表示言語 / Display language
     Language { language: Lang },
-    /// 秒針音の音量を設定（0 で消音）
+    /// 集中・Flow の秒針音の音量を設定（0 で消音）
     Sound {
         volume: u8,
-        /// 短い休憩と長い休憩の秒針音
-        #[arg(long)]
+        // Keep "sound 0 --breaks" compatible with existing shortcuts.
+        #[arg(long, hide = true)]
         #[serde(default)]
         breaks: bool,
     },
@@ -812,10 +812,17 @@ impl State {
             Sound { volume, breaks } => {
                 ensure!(volume <= 100, "音量は0〜100で指定してください");
                 if breaks {
-                    self.config.break_volume = volume;
-                } else {
-                    self.config.volume = volume;
+                    ensure!(
+                        volume == 0,
+                        "{}",
+                        self.config.language.pick(
+                            "休憩中は秒針音が鳴りません",
+                            "Ticking is always off during breaks."
+                        )
+                    );
+                    return Ok(());
                 }
+                self.config.volume = volume;
                 Ok(())
             }
             Track { scope } => {

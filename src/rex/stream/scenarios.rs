@@ -75,6 +75,98 @@ fn monitor_starts_and_records_the_triggering_pane() {
     }
 }
 
+#[test]
+fn unreachable_remote_keeps_local_work_and_retries_without_a_new_timer() {
+    if std::env::var("POPPO_TEST_REMOTE").as_deref() != Ok("recover") {
+        let dir = tempfile::tempdir().unwrap();
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", std::thread::current().name().unwrap()])
+            .env_clear()
+            .envs(std::env::vars_os().filter(|(key, _)| key == "LLVM_PROFILE_FILE"))
+            .env("HOME", dir.path())
+            .env("POPPO_HOME", dir.path())
+            .env("POPPO_TEST_REMOTE", "recover")
+            .env(
+                "REX_BIN",
+                concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/rex-events"),
+            )
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        return;
+    }
+    let dir = std::path::PathBuf::from(std::env::var_os("POPPO_HOME").unwrap());
+    assert_eq!(std::env::var_os("HOME").unwrap(), dir);
+    let attempts = || {
+        std::fs::read_to_string(dir.join("attempts"))
+            .unwrap()
+            .lines()
+            .count()
+    };
+    let before = store::update(Some(Action::Quick))
+        .unwrap()
+        .state
+        .timer
+        .unwrap()
+        .started_ms;
+    let mut monitor = Monitor::default();
+    monitor.refresh().unwrap();
+    let timer = || store::load().unwrap().unwrap().timer.unwrap();
+    assert_eq!(timer().active(Timestamp::now().as_millisecond()), Some(1));
+    assert_eq!(timer().agents.unavailable_hosts, ["lab"]);
+    // A normal reconciliation while the host is cooling down must not
+    // launch another SSH process or turn missing work into a zero count.
+    std::fs::write(dir.join("connected"), "").unwrap();
+    monitor.last_full = None;
+    monitor.refresh().unwrap();
+    assert_eq!(attempts(), 1);
+    assert_eq!(timer().agents.unavailable_hosts, ["lab"]);
+    // Explicit refresh bypasses the wait and recovers the same timer.
+    store::scan().unwrap();
+    let current = timer();
+    let now = Timestamp::now().as_millisecond();
+    assert_eq!(current.started_ms, before);
+    assert_eq!(current.active(now), Some(2));
+    assert_eq!(current.remote_active(now), Some(1));
+    assert!(current.agents.unavailable_hosts.is_empty());
+    monitor.last_full = None;
+    monitor.refresh().unwrap();
+    assert!(timer().agents.unavailable_hosts.is_empty());
+    assert!(monitor.streams.contains_key("lab"));
+
+    // Force another outage. Advancing only this host's deadline must
+    // restart observation automatically without affecting local work.
+    std::fs::remove_file(dir.join("connected")).unwrap();
+    monitor.last_full = None;
+    monitor.refresh().unwrap();
+    assert_eq!(timer().agents.unavailable_hosts, ["lab"]);
+    std::fs::write(dir.join("connected"), "").unwrap();
+    monitor.retries.get_mut("lab").unwrap().at = Instant::now();
+    monitor.refresh().unwrap();
+    assert!(monitor.retries.is_empty());
+    assert_eq!(
+        timer().remote_active(Timestamp::now().as_millisecond()),
+        Some(1)
+    );
+    assert_eq!(timer().started_ms, before);
+}
+
+#[test]
+fn remote_backoff_is_bounded_and_resets_after_recovery() {
+    let now = Instant::now();
+    let mut previous = None;
+    for seconds in [60, 120, 240, 300, 300] {
+        let retry = Retry::failed(previous.as_ref(), now);
+        assert_eq!(retry.at, now + Duration::from_secs(seconds));
+        previous = Some(retry);
+    }
+    assert_eq!(Retry::failed(None, now).delay, Duration::from_secs(60));
+}
+
 fn event(status: &str, at: i64) -> Value {
     json!({
         "name":"program_status_changed", "block_id":"block:a",

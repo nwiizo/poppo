@@ -43,6 +43,7 @@ case "${1:-}" in
         resources="$app/Contents/Resources"
         cmp LICENSE "$resources/LICENSE"
         cmp skills/poppo/SKILL.md "$resources/skills/poppo/SKILL.md"
+        cmp macos/ja.lproj/InfoPlist.strings "$resources/ja.lproj/InfoPlist.strings"
         for file in Poppo.icns Status.rgba Sparkle-LICENSE; do
             test -s "$resources/$file" || { echo "Missing $file" >&2; exit 1; }
         done
@@ -54,7 +55,7 @@ case "${1:-}" in
             lipo "$binary" -verify_arch arm64 x86_64
         done
         info="$app/Contents/Info.plist"
-        for field in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion SUFeedURL SUPublicEDKey; do
+        for field in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion NSLocalNetworkUsageDescription SUFeedURL SUPublicEDKey; do
             if [ "$(plutil -extract "$field" raw "$info")" != "$(plutil -extract "$field" raw macos/Info.plist)" ]; then
                 echo "Archive differs from macos/Info.plist at $field" >&2
                 exit 1

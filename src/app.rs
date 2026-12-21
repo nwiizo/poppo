@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tao::{
     dpi::{LogicalSize, PhysicalPosition},
     event::{ElementState, Event, WindowEvent},
-    event_loop::{ControlFlow, EventLoopBuilder},
+    event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
     keyboard::Key as KeyboardKey,
     platform::macos::{ActivationPolicy, EventLoopExtMacOS},
     window::{Window, WindowBuilder},
@@ -162,6 +162,37 @@ enum PanelOpen {
     FromSettings,
 }
 
+// Menu-only use (including right-click start/pause) doesn't need WebKit.
+// The page asks for its initial snapshot once its IPC handler is ready.
+struct PageView {
+    page: Page,
+    web: Option<WebView>,
+    proxy: EventLoopProxy<Message>,
+    mtm: MainThreadMarker,
+}
+
+impl PageView {
+    fn open(&mut self, window: &Window) -> Result<&WebView> {
+        if self.web.is_none() {
+            let page = self.page;
+            let ipc = self.proxy.clone();
+            let recover = ipc.clone();
+            let web = page
+                .builder()
+                .with_on_web_content_process_terminate_handler(move || {
+                    let _ = recover.send_event(Message::Reload(page));
+                })
+                .with_ipc_handler(move |request| {
+                    let _ = ipc.send_event(Message::Input(request.body().clone()));
+                })
+                .build(window)?;
+            page.style(&web, self.mtm);
+            self.web = Some(web);
+        }
+        self.web.as_ref().context("WebKit unavailable")
+    }
+}
+
 fn show(window: &Window, view: &WebView, rect: Option<Rect>) {
     place(window, rect);
     window.set_visible(true);
@@ -171,7 +202,11 @@ fn show(window: &Window, view: &WebView, rect: Option<Rect>) {
     }
 }
 
-fn show_panel(window: &Window, view: &WebView, rect: Option<Rect>, reason: PanelOpen) {
+fn show_panel(window: &Window, panel: &mut PageView, rect: Option<Rect>, reason: PanelOpen) {
+    let Ok(view) = panel.open(window) else {
+        crate::diagnostics::record("panel_open_failed");
+        return;
+    };
     let script = match reason {
         PanelOpen::Reopen => "window.panelOpened?.()",
         PanelOpen::FromSettings => "window.panelOpened?.('settings')",
@@ -183,7 +218,7 @@ fn show_panel(window: &Window, view: &WebView, rect: Option<Rect>, reason: Panel
 }
 
 struct Preferences {
-    view: WebView,
+    view: PageView,
     window: Window,
     last: Option<Config>,
     updates: Option<Updates>,
@@ -191,13 +226,29 @@ struct Preferences {
 }
 
 impl Preferences {
+    fn refresh_sessions(&self) {
+        let sender = self.view.proxy.clone();
+        thread::spawn(move || {
+            if let Ok(list) = rex::sessions() {
+                let _ = sender.send_event(Message::Sessions(list));
+            }
+        });
+    }
+
     fn show_updates(&mut self) {
         let status = self
             .updates
             .as_ref()
             .map_or(UpdateStatus::Unavailable, Updates::status);
         if self.last_update != Some(status) {
-            deliver(&self.view, Ok(json!({"updates":status})));
+            deliver(
+                &self.view,
+                Ok(json!({
+                    "updates": status,
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "build": option_env!("POPPO_BUILD_NUMBER"),
+                })),
+            );
             self.last_update = Some(status);
         }
     }
@@ -275,7 +326,8 @@ fn earlier(reader: &store::MenuReader, before: i64, request: u64) -> Result<Valu
     )
 }
 
-fn deliver(view: &WebView, reply: Result<Value>) {
+fn deliver(page: &PageView, reply: Result<Value>) {
+    let Some(view) = &page.web else { return };
     let data = reply.unwrap_or_else(|e| json!({"error":format!("{e:#}")}));
     if view
         .evaluate_script(&format!("window.receive?.({data})"))
@@ -337,20 +389,13 @@ pub fn launch() -> Result<()> {
             let _ = clicks.send_event(message);
         }
     }));
-    let webview = |host: &Window, page: Page| {
-        let ipc = event_loop.create_proxy();
-        let recover = ipc.clone();
-        page.builder()
-            .with_on_web_content_process_terminate_handler(move || {
-                let _ = recover.send_event(Message::Reload(page));
-            })
-            .with_ipc_handler(move |request| {
-                let _ = ipc.send_event(Message::Input(request.body().clone()));
-            })
-            .build(host)
-            .inspect(|view| page.style(view, mtm))
+    let webview = |page| PageView {
+        page,
+        web: None,
+        proxy: event_loop.create_proxy(),
+        mtm,
     };
-    let view = webview(&window, Page::Panel)?;
+    let mut view = webview(Page::Panel);
     let settings_window = WindowBuilder::new()
         .with_title("Poppo の設定")
         .with_visible(false)
@@ -358,7 +403,7 @@ pub fn launch() -> Result<()> {
         .with_inner_size(Page::Settings.size())
         .build(&event_loop)?;
     let mut preferences = Preferences {
-        view: webview(&settings_window, Page::Settings)?,
+        view: webview(Page::Settings),
         window: settings_window,
         last: None,
         updates: Updates::start(mtm)
@@ -431,7 +476,7 @@ pub fn launch() -> Result<()> {
                 let idle = match reader.poll() {
                     Ok(update) => {
                         sync_menu(controls, &mut preferences, update.snapshot);
-                        if update.needs_panel(visible) {
+                        if view.web.is_some() && update.needs_panel(visible) {
                             deliver(&view, panel_data(update.snapshot));
                         }
                         !visible && !settings_visible && update.snapshot.state.timer.is_none()
@@ -453,7 +498,8 @@ pub fn launch() -> Result<()> {
                     next_inbox = Instant::now() + Duration::from_secs(15);
                 } else if Instant::now() >= next_inbox {
                     next_inbox = Instant::now() + Duration::from_secs(15);
-                    if view.evaluate_script("window.refreshVisibleInbox?.()").is_err() {
+                    if let Some(web) = &view.web
+                        && web.evaluate_script("window.refreshVisibleInbox?.()").is_err() {
                         crate::diagnostics::record("inbox_refresh_failed");
                     }
                 }
@@ -470,8 +516,11 @@ pub fn launch() -> Result<()> {
                         blur = None
                     }
                     WindowEvent::CloseRequested => dismiss = Some(window_id),
+                    // The panel handles Escape in WebKit so its history
+                    // dialog can close without also dismissing the panel.
                     WindowEvent::KeyboardInput { event, .. }
-                        if event.state == ElementState::Pressed
+                        if window_id == preferences.window.id()
+                            && event.state == ElementState::Pressed
                             && event.logical_key == KeyboardKey::Escape =>
                     {
                         dismiss = Some(window_id)
@@ -487,19 +536,19 @@ pub fn launch() -> Result<()> {
                     Page::Panel => &view,
                     Page::Settings => &preferences.view,
                 };
-                if web.load_url(page.url()).is_err() {
+                if let Some(web) = &web.web && web.load_url(page.url()).is_err() {
                     crate::diagnostics::record("webview_reload_failed");
                 }
             }
             Event::Reopen { .. } => {
                 deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
-                show_panel(&window, &view, controls.tray.rect(), PanelOpen::Reopen);
+                show_panel(&window, &mut view, controls.tray.rect(), PanelOpen::Reopen);
             }
             Event::UserEvent(Message::Right) => {
                 let action = controls.right_click();
                 let reply = refresh(&mut reader, controls, &mut preferences, Some(action));
                 if reply.is_err() {
-                    show_panel(&window, &view, controls.tray.rect(), PanelOpen::Reopen);
+                    show_panel(&window, &mut view, controls.tray.rect(), PanelOpen::Reopen);
                 }
                 deliver(&view, reply);
             }
@@ -508,7 +557,7 @@ pub fn launch() -> Result<()> {
                     window.set_visible(false);
                 } else {
                     deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
-                    show_panel(&window, &view, Some(rect), PanelOpen::Reopen);
+                    show_panel(&window, &mut view, Some(rect), PanelOpen::Reopen);
                 }
             }
             Event::UserEvent(Message::Rex(reply)) => {
@@ -550,6 +599,7 @@ pub fn launch() -> Result<()> {
                     preferences.show_updates();
                     if preferences.window.is_visible() {
                         preferences.login(None);
+                        preferences.refresh_sessions();
                     }
                 }
                 Ok(Input::Appearance { value }) => value.save(&app),
@@ -563,16 +613,19 @@ pub fn launch() -> Result<()> {
                     preferences.show_updates();
                 }
                 Ok(Input::Settings) => {
-                    window.set_visible(false);
-                    preferences.login(None);
-                    preferences.show_updates();
-                    show(&preferences.window, &preferences.view, controls.tray.rect());
-                    let sender = proxy.clone();
-                    thread::spawn(move || {
-                        if let Ok(list) = rex::sessions() {
-                            let _ = sender.send_event(Message::Sessions(list));
+                    let loaded = preferences.view.web.is_some();
+                    match preferences.view.open(&preferences.window) {
+                        Ok(web) => {
+                            window.set_visible(false);
+                            show(&preferences.window, web, controls.tray.rect());
+                            if loaded {
+                                preferences.login(None);
+                                preferences.show_updates();
+                                preferences.refresh_sessions();
+                            }
                         }
-                    });
+                        Err(error) => deliver(&view, Err(error)),
+                    }
                 }
                 Ok(Input::CloseSettings) => dismiss = Some(preferences.window.id()),
                 Ok(Input::Hide) => dismiss = Some(window.id()),
@@ -663,7 +716,7 @@ pub fn launch() -> Result<()> {
                 preferences.window.set_visible(false);
                 blur = None;
                 deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
-                show_panel(&window, &view, controls.tray.rect(), PanelOpen::FromSettings);
+                show_panel(&window, &mut view, controls.tray.rect(), PanelOpen::FromSettings);
             } else if id == window.id() {
                 window.set_visible(false);
             }

@@ -1,4 +1,4 @@
-use super::{Record, Session, Status, blocks, read_batch, remote, status};
+use super::{Record, Session, Status, read_batch, remote, scan_blocks, status};
 use crate::timer::{Agents, ReportState, Working};
 use jiff::Timestamp;
 use std::collections::BTreeSet;
@@ -127,11 +127,22 @@ pub fn observe(
     since: i64,
     watched: Option<BTreeSet<(String, String)>>,
     hosts: &BTreeSet<String>,
+    deferred: &BTreeSet<String>,
     origin: Option<&crate::timer::Origin>,
 ) -> Agents {
-    let mut result = Agents::default();
+    let mut result = Agents {
+        unavailable_hosts: deferred.iter().cloned().collect(),
+        ..Agents::default()
+    };
+    let deferred_session = |id: &str| {
+        id.split_once('@')
+            .is_some_and(|(_, host)| deferred.contains(host))
+    };
     if let Some(panes) = watched {
         for (session_id, block_id) in panes {
+            if deferred_session(&session_id) {
+                continue;
+            }
             if (scope != "all" && scope != session_id)
                 || !super::valid_session(&session_id)
                 || !super::valid_id(&block_id, "block:")
@@ -150,7 +161,10 @@ pub fn observe(
         }
         return result;
     }
-    let Ok(list) = remote::discover(scope, hosts) else {
+    if deferred_session(scope) {
+        return result;
+    }
+    let Ok(mut list) = remote::discover(scope, hosts) else {
         if let Some((_, host)) = scope.split_once('@') {
             result.unavailable_hosts.push(host.to_owned());
         } else {
@@ -159,6 +173,7 @@ pub fn observe(
         }
         return result;
     };
+    list.unavailable_hosts.extend(result.unavailable_hosts);
     observe_sessions(list, scope, since, origin)
 }
 
@@ -173,7 +188,7 @@ pub(super) fn observe_sessions(
         ..Agents::default()
     };
     let mut targets = Vec::new();
-    let panes = read_batch(&list.sessions, |session| blocks(&session.session_id));
+    let panes = read_batch(&list.sessions, scan_blocks);
     for (session, panes) in list.sessions.iter().zip(panes) {
         let Ok(panes) = panes else {
             result.unavailable(session);
@@ -193,7 +208,20 @@ pub(super) fn observe_sessions(
                 .sessions
                 .insert(session.session_id.clone(), text(&session.label));
         }
-        targets.extend(panes.into_iter().map(|pane| (session, pane)));
+        for pane in panes {
+            if let Some(snapshot) = pane.poppo_status {
+                collect(
+                    &mut result,
+                    session,
+                    &pane.block_id,
+                    &pane.label,
+                    snapshot,
+                    since,
+                );
+            } else {
+                targets.push((session, pane));
+            }
+        }
     }
     let reports = read_batch(&targets, |(s, pane)| status(&s.session_id, &pane.block_id));
     for ((session, pane), report) in targets.into_iter().zip(reports) {

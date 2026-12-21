@@ -14,7 +14,7 @@ Right-click the bird to start a 25-minute session, or choose Flow to count up. I
 
 ## Install
 
-Poppo is free and open source. The universal download includes the app, the `poppo` CLI and an optional Codex skill for Apple silicon and Intel Macs running macOS 12 or later. No Rust toolchain is needed. **Apple has not notarized v0.1.3.** See [First launch](#first-launch) before opening the app.
+Poppo is free and open source. The universal download includes the app, the `poppo` CLI and an optional Codex skill for Apple silicon and Intel Macs running macOS 12 or later. No Rust toolchain is needed. **Apple has not notarized v0.1.4.** See [First launch](#first-launch) before opening the app.
 
 ### Set up with Claude Code or Codex
 
@@ -100,12 +100,14 @@ During Focus or Flow, Poppo keeps requests out of view. When you’re ready, ope
 | End early | Log the time you spent and return to idle. The session won’t count as complete. |
 | Finish & take a break | Log the time you spent, count the session as complete and start a break |
 | Click a pane name | Open the matching Rex pane, when available |
-| History | Choose a day, inspect the roadmap or copy a Markdown report |
+| History | Choose a day, inspect the activity timeline or copy a Markdown report |
 | Settings button at the top right or <kbd>⌘</kbd> + <kbd>,</kbd> | Open Settings in a separate window |
 | Done, Escape, <kbd>⌘</kbd> + <kbd>W</kbd> or the close button in Settings | Return to the Timer tab, even when you opened Settings from History or Rex |
 | Escape in the panel or switch to another app | Dismiss Poppo and keep timing |
 
-Focus defaults to 25 minutes followed by a five-minute break. Every fifth completed round of the day gets a 15-minute break. A cuckoo calls once for a short break, twice for a long one and once when a break ends. Focus resumes automatically after a break unless you disable that option. Break ticking is off by default.
+Focus defaults to 25 minutes followed by a five-minute break. Every fifth completed round of the day gets a 15-minute break. A cuckoo calls once for a short break, twice for a long one and once when a break ends. Focus resumes automatically after a break unless you disable that option.
+
+The clock ticks only during Focus and Flow. Breaks, reviews and paused timers are silent between cues. Set the tick volume in Settings or run `poppo sound 0` to mute ticking. The cuckoo still calls at break boundaries.
 
 ### Appearance
 
@@ -119,14 +121,15 @@ The inner dial advances one mark per second. It moves in quick steps during Focu
 
 In this session, **Peak 3** means all three agents were active together at one point. **Overlap 04:50** means that at least two agents worked at the same time for 4 minutes and 50 seconds.
 
-In **History**, choose **Day** and pick a date, or choose **Quarter** and select a year and calendar quarter. The arrows move one day or quarter at a time. Select a date in the quarterly summary to open its roadmap. Poppo groups finished timers by their local end date.
+In **History**, choose **Day** and pick a date, or choose **Quarter** and select a year and calendar quarter. The arrows move one day or quarter at a time. Select a date in the quarterly summary to open its activity timeline. Poppo groups finished timers by their local end date.
 
 **Active time by Rex session** shows how long at least one agent was working in each session during finished Focus and Flow timers. If two agents in the same session worked together for five minutes, that counts as five minutes. Different sessions can overlap, so their times can add up to more than your focus time. **Unknown** means only a start was recorded. **≥** marks a partial total.
 
 Poppo checks Rex when Focus or Flow starts, including panes already reporting Working. It listens for changes while the menu bar app is running. The badge shows the current count. A plus sign indicates an incomplete count. The remote count is part of the total.
 
 - **At resume** compares the agents active at pause with their latest reports. Click the summary to see finished work, pending input and unconfirmed reports. A job that ended and restarted during the pause may look unchanged.
-- **Roadmap** separates your elapsed time from each agent’s working intervals. Gaps in the timer row mark pauses. Each second of overlap counts once, even when three or more agents are active.
+- Select **Activity timeline** to expand the chart in a pop-up. Gaps in the timer row mark pauses. Each second of overlap counts once, even when three or more agents are active.
+- Click a bar or a session’s **Details** button to inspect that session in a pop-up. For the whole day, choose **Day** above the chart, then **Details**. **Close** or Esc returns to your place in History.
 - **History** distinguishes agents from runs. It records what started the timer, waits for input or approval, and periods when a host was unreachable. Missing past observations stay unknown.
 
 In Settings, choose all sessions, one session or no tracking. All sessions includes hosts registered in Rex. Poppo does not start stopped Rex servers. Jumping between sessions requires the local Rex app and Remote Control. A remote jump also needs a connected client with a unique matching label.
@@ -218,6 +221,16 @@ flowchart TB
 
 Only the running menu bar app listens for Rex events continuously. With auto-start on, a supported agent can start an idle timer. The next CLI command reads that same session.
 
+When tracking all sessions, Poppo checks the local connection about every five seconds. With a live event stream and recent activity data, it queries all local panes about every ten seconds. A disconnect or a stale count triggers a scan at the next check. Use `poppo scan` to refresh immediately.
+
+Poppo reads pane statuses in one Rex CLI call per local or remote session using a [read-only Lua query](src/rex/session_status.lua). It falls back to individual queries for older Rex versions and incomplete replies. Poppo may also request a terminal title when it first sees an agent.
+
+### When a remote host is missing
+
+Run `poppo sessions` to check connectivity. If Rex reports a connection failure, `remote_issues` shows the error category, exit code and elapsed milliseconds for the affected host. A count with a **+** is a partial count. If the CLI can reach a host but the menu bar app cannot, check Poppo under **System Settings → Privacy & Security → Local Network** on macOS.
+
+Poppo allows eight seconds for remote session discovery and event connections. While a host is unavailable, the app keeps tracking local activity and retries after one, two, then four minutes and every five minutes thereafter. Run `poppo scan` during a timer to retry immediately.
+
 Use the [architecture guide](docs/c4doc/README.md) to [check what survives an update](docs/c4doc/storage.md) or [find out why Focus started](docs/c4doc/session.md). Both pages link to the implementation. The [source model](docs/c4.json) defines the two reading paths.
 
 To maintain the guide, use a build of [cargo-c4doc](https://github.com/nwiizo/cargo-c4doc) with the `guide` command. Run `cargo c4doc guide --job explain_start` to trace an event or `cargo c4doc guide --source src/store.rs` to find pages that reference the store. Edit `docs/c4.json`, run `cargo c4doc render --strict`, then verify with `cargo c4doc render --strict --check`.
@@ -229,6 +242,8 @@ Settings and session history live in `~/Library/Application Support/Poppo/state.
 `poppo logs` prints the diagnostic log path, normally `~/Library/Logs/Poppo/poppo.jsonl`. Each line contains only a timestamp, app version and event name. Events cover startup, interrupted and restored Rex observations, and app errors. Poppo rotates the log before it exceeds 1 MiB and keeps one previous file, `poppo.1.jsonl`. Rotation leaves session history intact. When `POPPO_HOME` is set, Poppo uses `state.json` and `logs/` under that directory.
 
 ## Update or remove
+
+The top of **Settings** shows the version and build number of the running app. Run `poppo --version` to check the CLI.
 
 In **Settings**, turn on **Update Poppo automatically** to check GitHub Releases daily while Poppo runs. This is off by default. The preference lives in macOS app preferences, separate from your timer history. Poppo verifies the signed feed and ZIP with [Sparkle](https://sparkle-project.org/documentation/) and updates the app and its linked CLI together.
 
@@ -252,6 +267,28 @@ cargo fmt --all --check
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-targets
 ```
+
+### Profile a Rex scan
+
+The `profiling` Cargo profile keeps release optimizations and generates a dSYM.
+With [Samply](https://github.com/mstange/samply) installed, start an isolated Flow timer
+and read your running Rex sessions. Your regular timer and history stay separate.
+
+```sh
+cargo build --locked --profile profiling
+(
+  POPPO_HOME="$(mktemp -d)" || exit 1
+  export POPPO_HOME
+  target/profiling/poppo track all
+  target/profiling/poppo start --flow
+  /usr/bin/time -lp target/profiling/poppo scan
+  samply record --save-only -o "$POPPO_HOME/scan.json.gz" target/profiling/poppo scan
+  echo "$POPPO_HOME"
+)
+```
+
+Add the user and system times to include Rex subprocesses. A profile of Poppo alone
+can show time waiting for Rex. Keep traces and temporary history private.
 
 ### Check the timer specifications
 

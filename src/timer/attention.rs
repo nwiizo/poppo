@@ -187,11 +187,24 @@ impl Attention {
             .any(|last| last.same_agent(w) && last.at_ms >= w.at_ms)
     }
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn stale_event(&self, work: &Working) -> bool {
+        self.replayed(work)
+            || self
+                .active
+                .iter()
+                .any(|a| a.work.same_agent(work) && a.work.at_ms > work.at_ms)
+            || self
+                .pending
+                .iter()
+                .any(|p| p.actor.work.same_agent(work) && p.since_ms > work.at_ms)
+    }
+
     pub fn stale(&self, source: &Source) -> bool {
         match source {
             Source::Snapshot(start) => *start < self.observed_ms,
             #[cfg(target_os = "macos")]
-            Source::Event(work) => self.replayed(work),
+            Source::Event(work) => self.stale_event(work),
         }
     }
 

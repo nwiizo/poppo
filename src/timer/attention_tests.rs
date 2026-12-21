@@ -186,6 +186,39 @@ fn partial_snapshot_does_not_authorize_a_restart_or_block_manual_start() {
 }
 
 #[test]
+#[cfg(target_os = "macos")]
+fn replayed_events_skip_saves_and_do_not_change_parallel_runs() {
+    let mut s = State::default();
+    s.apply(Action::Quick, 1000).unwrap();
+    observe(&mut s, 1010, &[], &[]);
+    let send = |s: &mut State, at, done, now| {
+        let actor = work("agent", at);
+        let mut sample = Agents::default();
+        if done {
+            sample.reports.push((actor.clone(), ReportState::Done));
+        } else {
+            sample.working.insert(actor.clone());
+        }
+        s.observe(1000, sample, Source::Event(actor), now)
+    };
+    assert!(send(&mut s, 1100, false, 1100));
+    assert!(send(&mut s, 1200, true, 1200));
+    let original = state(&s);
+    let mut s: State = serde_json::from_value(original.clone()).unwrap();
+    for n in 0..32 {
+        assert!(!send(&mut s, 1100, false, 1300 + n));
+        assert!(!send(&mut s, 1200, true, 1300 + n));
+    }
+    assert_eq!(state(&s), original);
+    assert!(send(&mut s, 1400, false, 1400));
+    assert!(!send(&mut s, 1200, true, 1500));
+    assert!(!send(&mut s, 1350, true, 1510));
+    let timer = s.timer.as_ref().unwrap();
+    assert_eq!(timer.active(1510), Some(1));
+    assert_eq!(timer.agents.parallel.as_ref().unwrap().runs.len(), 2);
+}
+
+#[test]
 fn stale_turn_replays_cannot_reopen_a_review_or_end_new_work() {
     let mut s = State::default();
     s.apply(Action::Quick, 1000).unwrap();

@@ -1,7 +1,51 @@
 use super::{Sessions, query, read_batch, valid_id};
 use anyhow::{Result, ensure};
-use serde::Deserialize;
-use std::collections::BTreeSet;
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeSet, fmt, process::Output, time::Duration};
+
+// Rex stderr can contain SSH endpoints, user names and local paths. Only
+// report known categories. Never use these heuristics to authorize a retry.
+#[derive(Clone, Debug, Serialize)]
+pub(super) struct Issue {
+    reason: &'static str,
+    exit_code: Option<i32>,
+    elapsed_ms: u128,
+}
+
+impl Issue {
+    pub(super) fn from_output(output: &Output, elapsed: Duration) -> Self {
+        let message = String::from_utf8_lossy(&output.stderr).to_ascii_lowercase();
+        let reason =
+            if message.contains("no route to host") || message.contains("network is unreachable") {
+                "network_unreachable"
+            } else if message.contains("operation not permitted")
+                || message.contains("permission denied")
+            {
+                "access_denied"
+            } else if message.contains("timed out") || message.contains("deadline exceeded") {
+                "timeout"
+            } else if message.contains("no rex server is running") {
+                "server_not_running"
+            } else if message.contains("connection refused") {
+                "connection_refused"
+            } else if message.contains("host key verification failed") {
+                "host_key_verification_failed"
+            } else {
+                "remote_error"
+            };
+        Self {
+            reason,
+            exit_code: output.status.code(),
+            elapsed_ms: elapsed.as_millis(),
+        }
+    }
+}
+
+impl fmt::Display for Issue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Rex: {} ({} ms)", self.reason, self.elapsed_ms)
+    }
+}
 
 // Local IDs keep their original spelling. The suffix selects a configured
 // Rex host, never a free-form endpoint supplied by a history entry.
@@ -112,7 +156,12 @@ pub(super) fn discover(scope: &str, hosts: &BTreeSet<String>) -> Result<Sessions
                     }
                 }
             }
-            Err(_) => result.unavailable_hosts.push(name.to_string()),
+            Err(error) => {
+                if let Some(issue) = error.downcast_ref::<Issue>() {
+                    result.remote_issues.insert(name.to_string(), issue.clone());
+                }
+                result.unavailable_hosts.push(name.to_string());
+            }
         }
     }
     Ok(result)

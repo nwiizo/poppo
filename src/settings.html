@@ -9,6 +9,8 @@
 <style>
 body{padding:12px 16px 9px;min-height:100vh}
 h2{font-size:12px;font-weight:600;color:var(--muted);margin:10px 6px 5px}
+h2:first-child{margin-top:0}
+#version{font-weight:400;font-variant-numeric:tabular-nums;-webkit-user-select:text}
 section{background:var(--card);box-shadow:var(--lift);border-radius:18px;padding:1px 13px}
 section>label,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 section>label,.appearance{min-height:32px}
@@ -42,6 +44,7 @@ button:hover{background:var(--solid);filter:brightness(.9)}
 </style>
 </head>
 <body>
+<h2 class="row">Poppo<span id="version"></span></h2>
 <section>
 <div class="row appearance">
   <span id="appearanceLabel" data-en="Appearance">外観</span>
@@ -55,7 +58,6 @@ button:hover{background:var(--solid);filter:brightness(.9)}
 <label><span data-en="Open Poppo at login">ログイン時に Poppo を起動</span><input id="atLogin" type="checkbox" disabled></label>
 <label id="updateOption"><span><span data-en="Update Poppo automatically">Poppo を自動更新</span><small id="updateNote" role="status"></small></span><input id="autoUpdate" type="checkbox" disabled></label>
 <label><span data-en="Focus & Flow tick">集中・Flow の秒針音</span><span class="row"><input id="volume" type="range" min="0" max="100"><output id="level" for="volume"></output></span></label>
-<label><span data-en="Break tick">休憩中の秒針音</span><span class="row"><input id="break_volume" type="range" min="0" max="100"><output id="break_level" for="break_volume"></output></span></label>
 </section>
 <h2 data-en="Timer">タイマー</h2>
 <section>
@@ -84,10 +86,15 @@ const send=(kind,data={})=>window.ipc.postMessage(JSON.stringify({kind,...data})
 const act=(op,data)=>send('timer',{action:{op,...data}});
 let config,sessions=[];
 let loginState,loginError;
-let updateState='unavailable';
+let updateInfo={updates:'unavailable'};
 const tr=(ja,en)=>config.language==='en'?en:ja;
 function renderUpdates(){
   if(!config)return;
+  const {updates:updateState,version,build}=updateInfo;
+  if(version){
+    const suffix=build?tr('（ビルド '+build+'）',' (build '+build+')'):'';
+    $('version').textContent=tr('バージョン ','Version ')+version+suffix;
+  }
   const box=$('autoUpdate');
   box.disabled=updateState==='unavailable';
   box.checked=updateState==='on'||updateState==='pending';
@@ -143,17 +150,15 @@ function localize(){
     el.onchange=()=>act('settings',{[el.id]:Number(el.value)});
   });
 }
-for (const [id,output] of [['volume','level'],['break_volume','break_level']]){
-  const input=$(id);
-  input.oninput=()=>{$(output).value=Number(input.value)?input.value+'%':tr('オフ','Off')};
-  input.onchange=()=>act('sound',{volume:Number(input.value),breaks:id==='break_volume'});
-}
+const volume=$('volume');
+volume.oninput=()=>{$('level').value=Number(volume.value)?volume.value+'%':tr('オフ','Off')};
+volume.onchange=()=>act('sound',{volume:Number(volume.value)});
 window.receive=data=>{
   if(data.appearance){
     for(const choice of document.querySelectorAll('input[name=appearance]'))choice.checked=choice.value===data.appearance;
     return;
   }
-  if(data.updates){updateState=data.updates;renderUpdates();return}
+  if(data.updates){updateInfo=data;renderUpdates();return}
   if(data.login){loginState=data.login;loginError=data.loginError;renderLogin();return}
   if(data.error){$('notice').textContent=data.error;return}
   if(data.sessions){sessions=data.sessions;if(config)scopes();return}
@@ -181,10 +186,8 @@ window.receive=data=>{
       id==='auto_start'?tr('待機中のみ、記録対象のセッションで有効です','Only when ready, in tracked sessions'):
       tr('集中中に一度も Working を記録しなければ、完走を保存して休憩に入らず待機します。','If no Working activity was recorded during focus, save the completed round and skip the break.');
   }
-  for(const id of ['volume','break_volume']){
-    $(id).value=config[id];
-    $(id).oninput();
-  }
+  volume.value=config.volume;
+  volume.oninput();
   for(const el of document.querySelectorAll('select[data-key]')) el.value=config[el.dataset.key];
 };
 for(const choice of document.querySelectorAll('input[name=appearance]')){

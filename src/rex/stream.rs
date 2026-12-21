@@ -178,7 +178,26 @@ pub struct Monitor {
     auto_start: bool,
     since: Option<i64>,
     last_full: Option<Instant>,
+    scanned_last_poll: bool,
     hosts: BTreeSet<String>,
+    retries: BTreeMap<String, Retry>,
+}
+
+struct Retry {
+    at: Instant,
+    delay: Duration,
+}
+
+impl Retry {
+    fn failed(previous: Option<&Self>, now: Instant) -> Self {
+        let delay = previous.map_or(Duration::from_secs(60), |retry| {
+            (retry.delay * 2).min(Duration::from_secs(300))
+        });
+        Self {
+            at: now + delay,
+            delay,
+        }
+    }
 }
 
 impl Monitor {
@@ -201,6 +220,7 @@ impl Monitor {
                 ..Default::default()
             };
         }
+        let poll = Instant::now();
         let refresh_hosts = self.since != since
             || self
                 .last_full
@@ -209,51 +229,95 @@ impl Monitor {
         let mut full = refresh_hosts;
         self.streams.retain(|host, stream| {
             let connected = stream.connected();
+            if !connected {
+                self.scanned_last_poll = false;
+            }
             if !connected && !host.is_empty() {
                 full = true;
+                if since.is_none() {
+                    // Idle auto-start has no timer snapshot to signal failure.
+                    self.retries
+                        .insert(host.clone(), Retry::failed(self.retries.get(host), poll));
+                }
+            } else if connected && since.is_none() {
+                self.retries.remove(host);
             }
             connected
         });
         if refresh_hosts {
             self.hosts = if scope == "all" {
-                remote::hosts().unwrap_or_default()
+                // Keep the last known hosts on a transient discovery failure.
+                remote::hosts().unwrap_or_else(|_| self.hosts.clone())
             } else {
                 let (_, host) = remote::route(scope)?;
                 BTreeSet::from([host.to_owned()])
             };
             self.streams
                 .retain(|host, _| host.is_empty() || self.hosts.contains(host));
+            self.retries.retain(|host, _| self.hosts.contains(host));
         }
-        let mut targets = self.hosts.clone();
-        if scope == "all" {
-            targets.insert(String::new());
+        // A successful manual scan can recover before the next retry. Restore
+        // its stream instead of replacing that newer reading with a gap.
+        if let Some(timer) = state.timer.as_ref().filter(|t| t.active(now).is_some()) {
+            let before = self.retries.len();
+            self.retries
+                .retain(|host, _| timer.agents.unavailable_hosts.contains(host));
+            full |= self.retries.len() != before;
         }
-        for host in targets {
-            if (host.is_empty() || refresh_hosts)
-                && !self.streams.contains_key(&host)
-                && let Ok(stream) = Subscription::start(scope, &host, self.auto_start)
-            {
-                self.streams.insert(host, stream);
-            }
+        // A new subscription has no snapshot yet. Events remain live during
+        // skipped polls, and a dropped connection always forces a fresh read.
+        let local_connected = self.streams.contains_key("");
+        if !local_connected
+            && !scope.contains('@')
+            && let Ok(stream) = Subscription::start(scope, "", self.auto_start)
+        {
+            self.streams.insert(String::new(), stream);
         }
+        let (deferred, targets): (BTreeSet<_>, BTreeSet<_>) = self
+            .hosts
+            .iter()
+            .filter(|host| !host.is_empty())
+            .cloned()
+            .partition(|host| self.retries.get(host).is_some_and(|retry| poll < retry.at));
+        let retry_due = targets.iter().any(|host| self.retries.contains_key(host));
+        full |= retry_due;
         if let Some(since) = since {
             // Avoid issuing a new SSH request for every remote pane every five
             // seconds. Reconcile at boundaries and periodically, and listen for
             // changes in between. A disconnected stream invalidates the cache.
-            if !full
+            let reuse_remote = !full
                 && scope == "all"
                 && state.can_reuse_remote(now)
-                && self.hosts.iter().all(|host| {
-                    self.streams.contains_key(host)
-                        || state
-                            .timer
-                            .as_ref()
-                            .is_some_and(|t| t.agents.unavailable_hosts.contains(host))
-                })
-            {
-                store::scan_state(&state, since, &BTreeSet::new(), true)?;
+                && targets.iter().all(|host| self.streams.contains_key(host));
+            let scanned = std::mem::take(&mut self.scanned_last_poll);
+            if scanned && local_connected && reuse_remote && state.can_defer_scan(now) {
+                return Ok(());
+            }
+            if reuse_remote {
+                store::scan_state(&state, since, &BTreeSet::new(), &deferred, true)?;
             } else {
-                store::scan_state(&state, since, &self.hosts, false)?;
+                let unavailable = store::scan_state(&state, since, &targets, &deferred, false)?;
+                for host in &targets {
+                    if unavailable.contains(host) {
+                        let retry = Retry::failed(self.retries.get(host), Instant::now());
+                        self.retries.insert(host.clone(), retry);
+                    } else {
+                        self.retries.remove(host);
+                    }
+                }
+            }
+            self.scanned_last_poll = true;
+        }
+        // Don't start events and a second discovery alongside the cold SSH
+        // connection. Unreachable hosts stay unknown throughout the backoff.
+        if full {
+            for host in targets {
+                if self.retries.get(&host).is_none_or(|retry| retry.at <= poll)
+                    && !self.streams.contains_key(&host)
+                    && let Ok(stream) = Subscription::start(scope, &host, self.auto_start)
+                {
+                    self.streams.insert(host, stream);
+                }
             }
         }
         if refresh_hosts {
@@ -269,7 +333,7 @@ struct Subscription {
 
 impl Subscription {
     pub fn start(scope: &str, host: &str, auto_start: bool) -> Result<Self> {
-        let mut cmd = command_on(host);
+        let mut cmd = command_on(host, "events");
         cmd.args(["events", "--json"]);
         if scope == "all" {
             cmd.arg("--all");
@@ -373,6 +437,11 @@ impl Subscription {
                 else {
                     continue;
                 };
+                // Avoid querying labels and titles for replays. The transaction
+                // checks this again against the latest state under the lock.
+                if state.attention.stale_event(&work) {
+                    continue;
+                }
                 if let Some(known) = state.watched_panes() {
                     // During the handoff, the targeted scan refreshes active records.
                     // Only an end event can change which ones we continue to watch.

@@ -4,6 +4,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 target=${CARGO_TARGET_DIR:-target}
+# Embed the running build, even if a newer app is staged on disk.
+POPPO_BUILD_NUMBER=$(plutil -extract CFBundleVersion raw macos/Info.plist)
+export POPPO_BUILD_NUMBER
 identity=
 if [ "$#" = 3 ] && [ "$1" = --universal ] && [ "$2" = --sign ]; then
     identity=$3
@@ -42,6 +45,9 @@ icons="$dist/Poppo.iconset"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icons"
 install -m 755 "$binary" "$app/Contents/MacOS/poppo"
 install -m 644 macos/Info.plist "$app/Contents/Info.plist"
+mkdir -p "$app/Contents/Resources/ja.lproj"
+plutil -lint macos/ja.lproj/InfoPlist.strings
+install -m 644 macos/ja.lproj/InfoPlist.strings "$app/Contents/Resources/ja.lproj/"
 install -m 644 LICENSE "$app/Contents/Resources/LICENSE"
 mkdir -p "$app/Contents/Resources/skills/poppo"
 install -m 644 skills/poppo/SKILL.md "$app/Contents/Resources/skills/poppo/SKILL.md"

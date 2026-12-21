@@ -12,7 +12,7 @@
   window.receive(base);
   const chip=$('catchUp');
   const main=document.querySelector('main');
-  const footerFits=()=>['soundLabel','quit','level','hideActivity'].every(id=>{
+  const footerFits=()=>['tickControl','quit','level','hideActivity'].every(id=>{
     const rect=$(id).getBoundingClientRect();
     return rect.height>0&&rect.height<32&&rect.right<=innerWidth;
   });

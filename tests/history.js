@@ -62,5 +62,44 @@ function checkHistory(entries) {
       $('history').children.length===entries.length;
     showToday();
   }
-  send('historyCheck',{entries:entries.length,dateMs,pageMs,tickMs,correct,stable,quarter});
+  showDay({reportDate:'2026-12-16',day});
+  main.scrollTop=90;
+  const offset=main.scrollTop;
+  const popup=$('historyPopup');
+  const visible=el=>!!el?.getClientRects().length;
+  const overflow=()=>$('popupScroll').scrollWidth-$('popupScroll').clientWidth;
+  const popups={};
+  $('openMap')?.click();
+  popups.map=visible(popup)&&visible($('activityTimeline'))&&!visible($('history'));
+  popups.mapFits=overflow()===0;
+  $('details').click();
+  popups.detailFits=overflow()===0;
+  popups.label=$('popupTitle').textContent===tr('詳細','Details');
+  popups.selected=visible(popup)&&!visible($('activityTimeline'))&&
+    [...$('history').children].filter(visible).length===1;
+  $('popupMap')?.click();
+  popups.back=visible(popup)&&visible($('activityTimeline'))&&
+    $('popupTitle').textContent===tr('稼働タイムライン','Activity timeline');
+  if(visible(popup))document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
+  popups.escape=!visible(popup)&&main.scrollTop===offset&&$('reportDate').value==='2026-12-16';
+  const last=$('history').lastElementChild;
+  last.querySelector('.openDetail')?.click();
+  popups.last=visible(popup)&&visible(last)&&last===document.activeElement;
+  $('popupDone')?.click();
+  popups.restore=!visible(popup)&&last===$('history').lastElementChild&&main.scrollTop===offset;
+  $('openMap')?.click();
+  if(entries.length>1)$('range').click();
+  $('details').click();
+  popups.wholeDay=visible(popup)&&[...$('history').children].every(visible);
+  $('popupDone')?.click();
+  showToday();
+  const active={mode:'Break',clock:'05:00',started_ms:state.now,elapsed:0};
+  window.receive({...state,timer:active});
+  $('history').firstElementChild.querySelector('.openDetail')?.click();
+  window.receive({...state,now:state.now+6000});
+  popups.tick=visible(popup)&&visible($('history').firstElementChild)&&!visible($('history').lastElementChild);
+  if(visible(popup))popup.click();
+  popups.outside=!visible(popup);
+  window.receive({...state,timer:null});
+  send('historyCheck',{entries:entries.length,dateMs,pageMs,tickMs,correct,stable,quarter,popups});
 }

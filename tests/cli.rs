@@ -264,6 +264,97 @@ fn round_inbox_distinguishes_missing_reports_and_preserves_saved_work() {
 }
 
 #[test]
+fn sessions_retains_local_work_and_diagnoses_remote_failures_without_private_details() {
+    let home = TempDir::new().unwrap();
+    let list = |mode: &str| {
+        let raw = ok(app(&home)
+            .env(
+                "REX_BIN",
+                concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/rex-events"),
+            )
+            .env("POPPO_TEST_REMOTE", mode)
+            .arg("sessions")
+            .output()
+            .unwrap());
+        assert!(!raw.contains("PRIVATE_MACHINE"));
+        serde_json::from_str::<serde_json::Value>(&raw).unwrap()
+    };
+    // Given a registered host without a route, the local session stays usable.
+    let down = list("unreachable");
+    assert_eq!(down["sessions"][0]["session_id"], "session:desk");
+    assert_eq!(down["unavailable_hosts"], serde_json::json!(["lab"]));
+    let issue = &down["remote_issues"]["lab"];
+    assert_eq!(issue["reason"], "network_unreachable");
+    assert_eq!(issue["exit_code"], 4);
+    assert!(issue["elapsed_ms"].is_number());
+
+    // When a cold connection needs more than two seconds, return both sessions.
+    let ready = list("slow");
+    assert_eq!(ready["sessions"][1]["session_id"], "session:remote@lab");
+    assert!(ready.get("remote_issues").is_none());
+    assert!(ready.get("unavailable_hosts").is_none());
+}
+
+#[test]
+fn session_scan_keeps_empty_panes_and_falls_back_on_an_incomplete_reply() {
+    let home = TempDir::new().unwrap();
+    let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/rex-events");
+    let run = |batch: &str, blocks: &str| {
+        let output = ok(app(&home)
+            .env("REX_BIN", fixture)
+            .env("POPPO_TEST_BATCH", batch)
+            .env("POPPO_TEST_BLOCKS", blocks)
+            .args(["inbox", "--session", "session:test"])
+            .output()
+            .unwrap());
+        serde_json::from_str::<serde_json::Value>(&output).unwrap()
+    };
+    let batch = r#"{"blocks":[
+        {"block_id":"block:a","creator_name":"com.superlogical.terminal","label":"API","poppo_status":{"records":[{"app":"codex","state":"working"}]}},
+        {"block_id":"block:b","creator_name":"com.superlogical.terminal","poppo_status":{"records":{}}},
+        {"block_id":"block:c","creator_name":"other"}
+    ]}"#;
+    let result = run(batch, "");
+    assert_eq!(result["unavailable"], 0);
+    assert_eq!(result["items"].as_array().unwrap().len(), 1);
+    assert_eq!(result["items"][0]["label"], "API");
+    assert_eq!(result["items"][0]["state"], "working");
+
+    let legacy = r#"{"blocks":[{"block_id":"block:a","creator_name":"com.superlogical.terminal","label":"API"}]}"#;
+    assert_eq!(run("unsupported", legacy), result);
+    assert_eq!(run(legacy, legacy), result);
+    let malformed = batch.replace("\"records\":{}", "\"records\":{\"unexpected\":1}");
+    assert_eq!(run(&malformed, legacy), result);
+}
+
+#[test]
+fn starting_and_rescanning_capture_the_same_working_panes_once() {
+    let home = TempDir::new().unwrap();
+    let run = |args: &[&str]| {
+        ok(app(&home)
+        .env("REX_BIN", concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/rex-events"))
+        .env("POPPO_TEST_BATCH", r#"{"blocks":[
+          {"block_id":"block:a","creator_name":"com.superlogical.terminal","label":"API","poppo_status":{"records":[{"id":"agent","app":"codex","state":"working"}]}},
+          {"block_id":"block:b","creator_name":"com.superlogical.terminal","label":"UI","poppo_status":{"records":[{"id":"agent","app":"claude","state":"working"}]}},
+          {"block_id":"block:c","creator_name":"com.superlogical.terminal","poppo_status":{"records":{}}}
+        ]}"#)
+        .args(args).output().unwrap())
+    };
+    run(&["track", "session:test"]);
+    run(&["start", "--flow"]);
+    for _ in 0..2 {
+        let report: serde_json::Value = serde_json::from_str(&run(&["status", "--json"])).unwrap();
+        assert_eq!(report["active"], 2);
+        let agents = &report["timer"]["agents"];
+        assert_eq!(agents["missed"], false);
+        assert_eq!(agents["panes"]["block:a"], "API");
+        assert_eq!(agents["panes"]["block:b"], "UI");
+        assert_eq!(agents["sessions"]["session:test"], "Project");
+        run(&["scan"]);
+    }
+}
+
+#[test]
 fn missing_rex_never_looks_like_an_empty_inbox() {
     let home = TempDir::new().unwrap();
     let out = app(&home)
@@ -289,6 +380,52 @@ fn concurrent_starts_do_not_overwrite_each_other() {
         a.wait_with_output().unwrap().status.success(),
         b.status.success()
     );
+}
+
+#[test]
+fn concurrent_saves_keep_all_updates_and_the_paused_history() {
+    let home = TempDir::new().unwrap();
+    let command = || {
+        let mut cmd = app(&home);
+        cmd.env("POPPO_HOME", home.path());
+        cmd
+    };
+    for args in [
+        &["track", "off"][..],
+        &["start", "first"],
+        &["stop"],
+        &["start", "second"],
+        &["pause"],
+    ] {
+        ok(command().args(args).output().unwrap());
+    }
+    let file = home.path().join("state.json");
+    let read =
+        || serde_json::from_slice::<serde_json::Value>(&std::fs::read(&file).unwrap()).unwrap();
+    let mut before = read();
+    // Exercise several buffer flushes while the CLI writers contend for the lock.
+    before["history"] = vec![before["history"][0].clone(); 512].into();
+    std::fs::write(&file, serde_json::to_vec(&before).unwrap()).unwrap();
+    let writers: Vec<_> = (0..8)
+        .map(|i| {
+            command()
+                .args(["task", &format!("job-{i}")])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    for writer in writers {
+        ok(writer.wait_with_output().unwrap());
+    }
+    let after = read();
+    assert_eq!(after["timer"], before["timer"]);
+    assert_eq!(after["history"], before["history"]);
+    let tasks = after["tasks"].as_array().unwrap();
+    for i in 0..8 {
+        assert!(tasks.iter().any(|t| t["name"] == format!("job-{i}")));
+    }
 }
 
 #[test]
@@ -684,21 +821,33 @@ fn cli_start_attempts_a_snapshot_and_respects_tracking_off() {
 }
 
 #[test]
-fn break_sound_is_separate_for_both_lengths() {
+fn breaks_stay_silent_with_legacy_settings_and_keep_focus_volume() {
     let home = TempDir::new().unwrap();
-    ok(app(&home).args(["sound", "70"]).output().unwrap());
-    ok(app(&home)
-        .args(["sound", "18", "--breaks"])
-        .output()
-        .unwrap());
+    let run = |args: &[&str]| {
+        app(&home)
+            .env("POPPO_HOME", home.path())
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    ok(run(&["sound", "70"]));
+    let file = home.path().join("state.json");
+    let mut legacy: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    legacy["config"]["break_volume"] = 91.into();
+    std::fs::write(&file, legacy.to_string()).unwrap();
     for args in [&["break"][..], &["break", "--long"]] {
-        ok(app(&home).args(args).output().unwrap());
-        let raw = ok(app(&home).arg("settings").output().unwrap());
+        ok(run(args));
+        let raw = ok(run(&["settings"]));
         let settings: serde_json::Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(settings["volume"], 70);
-        assert_eq!(settings["break_volume"], 18);
-        ok(app(&home).arg("stop").output().unwrap());
+        assert_eq!(settings["break_volume"], 0);
+        ok(run(&["stop"]));
     }
+    ok(run(&["sound", "0", "--breaks"]));
+    assert!(!run(&["sound", "18", "--breaks"]).status.success());
+    let settings: serde_json::Value = serde_json::from_str(&ok(run(&["settings"]))).unwrap();
+    assert_eq!(settings["volume"], 70);
 }
 
 #[test]

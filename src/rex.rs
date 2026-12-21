@@ -1,6 +1,6 @@
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use std::{env, path::Path, process::Command};
+use std::{collections::BTreeMap, env, path::Path, process::Command, time::Instant};
 mod activity;
 mod remote;
 mod round;
@@ -15,7 +15,7 @@ pub use stream::Monitor;
 
 const BUNDLED: &str = "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex";
 
-fn command() -> Command {
+fn command_on(host: &str, operation: &str) -> Command {
     let bin = env::var_os("REX_BIN").unwrap_or_else(|| {
         if Path::new(BUNDLED).is_file() {
             BUNDLED.into()
@@ -24,12 +24,14 @@ fn command() -> Command {
         }
     });
     let mut cmd = Command::new(bin);
-    cmd.args(["--autostart=false", "--timeout=2s"]);
-    cmd
-}
-
-fn command_on(host: &str) -> Command {
-    let mut cmd = command();
+    // Cold remote connections can take several seconds. A per-pane timeout
+    // this long would multiply the delay for sessions with many panes.
+    let timeout = match operation {
+        "ls" | "events" if !host.is_empty() => "--timeout=8s",
+        "session.select" => "--timeout=7s",
+        _ => "--timeout=2s",
+    };
+    cmd.args(["--autostart=false", timeout]);
     if !host.is_empty() {
         cmd.args(["-S", host]);
     }
@@ -37,11 +39,17 @@ fn command_on(host: &str) -> Command {
 }
 
 fn run_on(host: &str, args: &[&str]) -> Result<Vec<u8>> {
-    let output = command_on(host)
+    let started = Instant::now();
+    let operation = args.first().context("Rex の操作が指定されていません")?;
+    let output = command_on(host, operation)
         .args(args)
         .stdin(std::process::Stdio::null())
         .output()
         .context("Rex CLI を起動できません。REX_BIN を確認してください")?;
+    if !output.status.success() && !host.is_empty() {
+        return Err(anyhow::anyhow!("Rex のリモート照会に失敗しました")
+            .context(remote::Issue::from_output(&output, started.elapsed())));
+    }
     ensure!(
         output.status.success(),
         "Rex に接続できないか、対象が終了しました。Rex でセッションを確認してください"
@@ -62,6 +70,8 @@ pub struct Sessions {
     sessions: Vec<Session>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     unavailable_hosts: Vec<String>,
+    #[serde(skip_deserializing, skip_serializing_if = "BTreeMap::is_empty")]
+    remote_issues: BTreeMap<String, remote::Issue>,
 }
 #[derive(Deserialize, Serialize)]
 struct Session {
@@ -88,14 +98,40 @@ struct Block {
     creator_name: String,
     #[serde(default)]
     label: String,
+    #[serde(default)]
+    poppo_status: Option<Status>,
 }
 
-#[derive(Deserialize)]
+impl Block {
+    fn terminal(&self) -> bool {
+        self.creator_name == "com.superlogical.terminal" && valid_id(&self.block_id, "block:")
+    }
+}
+
+#[derive(Clone, Deserialize)]
 struct Status {
+    #[serde(deserialize_with = "deserialize_records")]
     records: Vec<Record>,
 }
 
-#[derive(Deserialize)]
+// Rex's Lua bridge serializes an empty array as {}. Reject nonempty maps
+// so a changed schema cannot silently mark active agents as idle.
+fn deserialize_records<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> Result<Vec<Record>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged, deny_unknown_fields)]
+    enum Records {
+        List(Vec<Record>),
+        Empty {},
+    }
+    match Records::deserialize(input)? {
+        Records::List(records) => Ok(records),
+        Records::Empty {} => Ok(Vec::new()),
+    }
+}
+
+#[derive(Clone, Deserialize)]
 struct Record {
     #[serde(default)]
     id: String,
@@ -142,13 +178,25 @@ fn blocks(session: &str) -> Result<Vec<Block>> {
     );
     let (session, host) = remote::route(session)?;
     let result: Blocks = query_on(host, &["block", "ls", "-s", session, "--json"])?;
-    Ok(result
-        .blocks
-        .into_iter()
-        .filter(|b| {
-            b.creator_name == "com.superlogical.terminal" && valid_id(&b.block_id, "block:")
-        })
-        .collect())
+    Ok(result.blocks.into_iter().filter(Block::terminal).collect())
+}
+
+fn scan_blocks(session: &Session) -> Result<Vec<Block>> {
+    const SNAPSHOT: &str = include_str!("rex/session_status.lua");
+    let id = &session.session_id;
+    let (session, host) = remote::route(id)?;
+    if valid_id(session, "session:")
+        && let Ok(mut batch) =
+            query_on::<Blocks>(host, &["do", "-s", session, "-e", SNAPSHOT, "--json"])
+    {
+        batch.blocks.retain(Block::terminal);
+        if batch.blocks.iter().all(|pane| pane.poppo_status.is_some()) {
+            return Ok(batch.blocks);
+        }
+    }
+    // Older Rex versions and pane-scoped requests use the
+    // existing bounded queries, preserving partial results on failures.
+    blocks(id)
 }
 
 fn pending(state: &str) -> bool {
@@ -252,7 +300,10 @@ fn read_batch<T: Sync, U: Send>(
 }
 
 fn inbox_status((session, block): &(&Session, Block)) -> Result<Status> {
-    let mut snapshot = status(&session.session_id, &block.block_id)?;
+    let mut snapshot = match &block.poppo_status {
+        Some(snapshot) => snapshot.clone(),
+        None => status(&session.session_id, &block.block_id)?,
+    };
     if matches!(block.label.trim(), "" | "shell") {
         let mut fallback = None;
         for record in &mut snapshot.records {
@@ -283,7 +334,7 @@ pub fn inbox(session: &str) -> Result<Inbox> {
         }]
     };
     let mut targets = Vec::new();
-    let lists = read_batch(&sessions, |s| blocks(&s.session_id));
+    let lists = read_batch(&sessions, scan_blocks);
     for (s, list) in sessions.iter().zip(lists) {
         match list {
             Ok(panes) => targets.extend(panes.into_iter().map(|pane| (s, pane))),
@@ -373,9 +424,9 @@ pub fn show_pane(session: &str, block: &str) -> Result<()> {
         mac_client_named(&remote_clients, Some(label))?
     };
     let pane = focus_block(session, block)?;
-    let mut select = command_on(host);
+    let mut select = command_on(host, "session.select");
     select
-        .args(["--timeout=7s", "-C", client, "do", "session.select"])
+        .args(["-C", client, "do", "session.select"])
         .arg(format!("session_id={id}"));
     if valid_id(&pane.window_id, "window:") {
         select.arg(format!("window_id={}", pane.window_id));
@@ -473,6 +524,7 @@ mod tests {
     #[test]
     fn child_question_wins_over_running_parent() {
         let block = Block {
+            poppo_status: None,
             block_id: "block:a".into(),
             #[cfg(target_os = "macos")]
             window_id: String::new(),
