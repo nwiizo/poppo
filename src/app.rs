@@ -10,7 +10,7 @@ use objc2_app_kit::NSApplication;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tao::{
-    dpi::{LogicalSize, PhysicalPosition},
+    dpi::PhysicalPosition,
     event::{ElementState, Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
     keyboard::Key as KeyboardKey,
@@ -25,8 +25,8 @@ use wry::{WebView, WebViewBuilderExtDarwin};
 
 mod appearance;
 use crate::{
-    controls::Controls,
-    page::Page,
+    controls::{Controls, DisplaySettings},
+    page::{Page, PanelLayout},
     rex, store,
     timer::{Action, Config, Period},
     updates::{Status as UpdateStatus, Updates},
@@ -58,7 +58,10 @@ fn report_period(value: &str) -> Result<Period> {
 enum Input {
     Ready,
     Layout {
-        history: bool,
+        value: PanelLayout,
+    },
+    Display {
+        value: DisplaySettings,
     },
     Hide,
     Settings,
@@ -132,14 +135,10 @@ impl RexRequest {
     }
 }
 
-const COMPACT: LogicalSize<f64> = Page::Panel.size();
-const HISTORY: LogicalSize<f64> = LogicalSize::new(568.0, 548.0);
-
-fn place(window: &Window, rect: Option<Rect>) {
+fn place(window: &Window, rect: Option<Rect>, width: f64) {
     if let Some(rect) = rect {
         let mut x = rect.position.x + f64::from(rect.size.width) / 2.0;
         let mut y = rect.position.y + f64::from(rect.size.height);
-        let width = f64::from(window.outer_size().width);
         for screen in window.available_monitors() {
             let origin = screen.position();
             let left = f64::from(origin.x);
@@ -194,7 +193,7 @@ impl PageView {
 }
 
 fn show(window: &Window, view: &WebView, rect: Option<Rect>) {
-    place(window, rect);
+    place(window, rect, f64::from(window.outer_size().width));
     window.set_visible(true);
     window.set_focus();
     if view.focus().is_err() {
@@ -367,7 +366,7 @@ pub fn launch() -> Result<()> {
         .with_resizable(false)
         .with_visible(false)
         .with_always_on_top(true)
-        .with_inner_size(COMPACT)
+        .with_inner_size(Page::Panel.size())
         .build(&event_loop)?;
     let menu = Menu::with_items(&[&Submenu::with_items("Poppo", true, &[&Key::quit(None)])?])?;
     menu.init_for_nsapp();
@@ -583,16 +582,17 @@ pub fn launch() -> Result<()> {
             }
             Event::UserEvent(Message::Input(raw)) => match serde_json::from_str::<Input>(&raw) {
                 Ok(Input::Ready) => {
-                    window.set_inner_size(COMPACT);
-                    place(&window, controls.tray.rect());
+                    deliver(&view, Ok(json!({"timerStyle":controls.display.timer_style})));
                     deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
                 }
-                Ok(Input::Layout { history }) => {
-                    window.set_inner_size(if history { HISTORY } else { COMPACT });
-                    place(&window, controls.tray.rect());
+                Ok(Input::Layout { value }) => {
+                    // AppKit may still report the old frame until the next event.
+                    let size = value.size();
+                    window.set_inner_size(size);
+                    place(&window, controls.tray.rect(), size.width * window.scale_factor());
                 }
                 Ok(Input::SettingsReady) => {
-                    deliver(&preferences.view, Ok(json!({"appearance":Appearance::load()})));
+                    deliver(&preferences.view, Ok(json!({"appearance":Appearance::load(),"display":controls.display})));
                     preferences.last = None;
                     deliver(&view, refresh(&mut reader, controls, &mut preferences, None));
                     preferences.last_update = None;
@@ -603,6 +603,16 @@ pub fn launch() -> Result<()> {
                     }
                 }
                 Ok(Input::Appearance { value }) => value.save(&app),
+                Ok(Input::Display { value }) => {
+                    value.save();
+                    if value.timer_style != controls.display.timer_style {
+                        deliver(&view, Ok(json!({"timerStyle":value.timer_style})));
+                    }
+                    controls.display = value;
+                    if let Ok(state) = reader.displayed() {
+                        controls.update_menu(state, jiff::Timestamp::now().as_millisecond());
+                    }
+                }
                 Ok(Input::Login { enabled }) => preferences.login(Some(enabled)),
                 Ok(Input::LoginItems) => crate::login::open_settings(),
                 Ok(Input::Updates { enabled }) => {

@@ -8,8 +8,8 @@
     <key>CFBundleExecutable</key><string>poppo</string>
     <key>CFBundleIconFile</key><string>Poppo.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>13</string>
-    <key>CFBundleShortVersionString</key><string>0.1.4</string>
+    <key>CFBundleVersion</key><string>15</string>
+    <key>CFBundleShortVersionString</key><string>0.1.5</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Poppo uses Rex to count active agents and open their panes on computers you have connected.</string>
     <key>LSUIElement</key><true/>

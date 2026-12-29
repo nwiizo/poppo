@@ -14,7 +14,7 @@ Right-click the bird to start a 25-minute session, or choose Flow to count up. I
 
 ## Install
 
-Poppo is free and open source. The universal download includes the app, the `poppo` CLI and an optional Codex skill for Apple silicon and Intel Macs running macOS 12 or later. No Rust toolchain is needed. **Apple has not notarized v0.1.4.** See [First launch](#first-launch) before opening the app.
+Poppo is free and open source. The universal download includes the app, the `poppo` CLI and an optional Codex skill for Apple silicon and Intel Macs running macOS 12 or later. No Rust toolchain is needed. **Apple has not notarized v0.1.5.** See [First launch](#first-launch) before opening the app.
 
 ### Set up with Claude Code or Codex
 
@@ -110,6 +110,12 @@ Focus defaults to 25 minutes followed by a five-minute break. Every fifth comple
 The clock ticks only during Focus and Flow. Breaks, reviews and paused timers are silent between cues. Set the tick volume in Settings or run `poppo sound 0` to mute ticking. The cuckoo still calls at break boundaries.
 
 ### Appearance
+
+In **Settings → Timer style**, choose **Dial** (default) or **Bar** for a wide, compact timer. The bar shrinks as time runs out in Focus, Review and Break. In Flow it fills once a minute while the clock keeps counting up.
+
+**Menu bar** works independently. Choose **Bar and time** for just the horizontal bar and digits, **Bar** for progress alone or **Time** for the clock. Hover for details. Pausing freezes the bar and adds a pause mark inside it.
+
+**Time and agents** (default) and **Icon only** show a menu bar icon. Pick **Poppo**, **Clock** or **Tomato** and turn on **Animate icon while running** to move it once a second. The icon stays still while paused or idle.
 
 The inner dial advances one mark per second. It moves in quick steps during Focus and glides during short and long breaks. Pausing stops the motion. With Reduce Motion enabled, the marker updates without animation.
 

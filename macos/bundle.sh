@@ -52,7 +52,11 @@ install -m 644 LICENSE "$app/Contents/Resources/LICENSE"
 mkdir -p "$app/Contents/Resources/skills/poppo"
 install -m 644 skills/poppo/SKILL.md "$app/Contents/Resources/skills/poppo/SKILL.md"
 magick -background none macos/Poppo.svg "$dist/Poppo.png"
-magick -background none macos/Status.svg -depth 8 "rgba:$app/Contents/Resources/Status.rgba"
+# Two 40×40 template frames per MenuIcon, in discriminant order.
+magick -background none macos/Status.svg macos/menu/flight.svg \
+    macos/menu/clock.svg macos/menu/clock-tick.svg \
+    macos/menu/tomato.svg macos/menu/tomato-tilt.svg \
+    -append -depth 8 "rgba:$app/Contents/Resources/Status.rgba"
 for size in 16 32 128 256 512; do
     magick "$dist/Poppo.png" -resize "$size" "$icons/icon_${size}x${size}.png"
     magick "$dist/Poppo.png" -resize "$((size * 2))" "$icons/icon_${size}x${size}@2x.png"

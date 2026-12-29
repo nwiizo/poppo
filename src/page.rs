@@ -17,11 +17,29 @@ pub enum Page {
     Settings,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PanelLayout {
+    Compact,
+    Bar,
+    History,
+}
+
+impl PanelLayout {
+    pub const fn size(self) -> LogicalSize<f64> {
+        match self {
+            Self::Compact => LogicalSize::new(340.0, 392.0),
+            Self::Bar => LogicalSize::new(460.0, 304.0),
+            Self::History => LogicalSize::new(568.0, 548.0),
+        }
+    }
+}
+
 impl Page {
     pub const fn size(self) -> LogicalSize<f64> {
         match self {
-            Self::Panel => LogicalSize::new(340.0, 392.0),
-            Self::Settings => LogicalSize::new(402.0, 670.0),
+            Self::Panel => PanelLayout::Compact.size(),
+            Self::Settings => LogicalSize::new(402.0, 692.0),
         }
     }
 

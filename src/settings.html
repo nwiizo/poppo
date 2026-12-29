@@ -7,16 +7,16 @@
 <title>Poppo</title>
 <link rel="stylesheet" href="surface.css">
 <style>
-body{padding:12px 16px 9px;min-height:100vh}
-h2{font-size:12px;font-weight:600;color:var(--muted);margin:10px 6px 5px}
+body{padding:8px 16px;min-height:100vh}
+h2{font-size:12px;font-weight:600;color:var(--muted);margin:7px 6px 4px}
 h2:first-child{margin-top:0}
 #version{font-weight:400;font-variant-numeric:tabular-nums;-webkit-user-select:text}
 section{background:var(--card);box-shadow:var(--lift);border-radius:18px;padding:1px 13px}
 section>label,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-section>label,.appearance{min-height:32px}
+section>label,.appearance{min-height:27px}
 .limits{min-height:34px;border-top:1px solid var(--line);font-size:12px}
 .limits input{width:54px;text-align:center;padding:3px}
-section>*+label{border-top:1px solid var(--line)}
+section>*+label,.appearance+.appearance{border-top:1px solid var(--line)}
 select{max-width:190px;min-width:106px;padding:3px 7px;font-size:12px;background:var(--soft)}
 output{width:38px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
 input[type=range]{width:112px}
@@ -26,14 +26,17 @@ input[type=checkbox]:checked{background:var(--focus)}
 input[type=checkbox]:checked::before{transform:translateX(13px)}
 input[type=checkbox]:indeterminate::before{transform:translateX(6px)}
 input:disabled{cursor:default}
-.appearance{padding:6px 0}
+.appearance{padding:3px 0}
+.themes.styles span{min-width:87px}
+.styles span::before{display:inline-block;content:"";width:9px;height:9px;border-radius:100%;border:2px solid currentColor;margin-right:5px;vertical-align:-2px}
+.styles label:last-child span::before{width:19px;height:5px;border-radius:6px;vertical-align:0;border:1px solid currentColor;background:linear-gradient(90deg,currentColor 65%,transparent 65%)}
 .themes{position:relative;display:flex;padding:3px;border-radius:999px;background:var(--soft)}
 .themes label{position:relative;display:flex;cursor:pointer}
 .themes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .themes span{min-width:58px;text-align:center;padding:4px 7px;font-size:12px;color:var(--muted);border-radius:999px}
 .themes input:checked+span{background:var(--card);box-shadow:var(--lift);color:var(--text);font-weight:600}
 .themes input:focus-visible+span{outline:2px solid var(--focus)}
-footer{font-size:12px;color:var(--muted);margin:12px 3px 0}
+footer{font-size:12px;color:var(--muted);margin:8px 3px 0}
 button{font-weight:600;padding:7px 21px;background:var(--solid);color:var(--on-solid)}
 button:hover{background:var(--solid);filter:brightness(.9)}
 #loginItems{font-size:12px;padding:4px 8px;flex:none}
@@ -54,6 +57,26 @@ button:hover{background:var(--solid);filter:brightness(.9)}
     <label><input type="radio" name="appearance" value="dark"><span data-en="Dark">ダーク</span></label>
   </div>
 </div>
+<div class="row appearance">
+  <span id="styleLabel" data-en="Timer style">タイマー表示</span>
+  <div class="themes styles" role="radiogroup" aria-labelledby="styleLabel">
+    <label><input type="radio" name="timerStyle" value="ring" checked><span data-en="Dial">円形</span></label>
+    <label><input type="radio" name="timerStyle" value="bar"><span data-en="Bar">バー</span></label>
+  </div>
+</div>
+<label><span data-en="Menu bar">メニューバー</span><select id="menuStyle">
+  <option value="details" data-en="Time and agents">時間と稼働数</option>
+  <option value="time" data-en="Time">時間</option>
+  <option value="bartime" data-en="Bar and time">バーと時間</option>
+  <option value="bar" data-en="Bar">バー</option>
+  <option value="icon" data-en="Icon only">アイコンのみ</option>
+</select></label>
+<label id="iconRow"><span data-en="Menu bar icon">メニューバーのアイコン</span><select id="menuIcon">
+  <option value="bird" data-en="Poppo">Poppo</option>
+  <option value="clock" data-en="Clock">時計</option>
+  <option value="tomato" data-en="Tomato">トマト</option>
+</select></label>
+<label id="animateRow"><span data-en="Animate icon while running">計測中にアイコンを動かす</span><input type="checkbox" id="animate"></label>
 <label><span data-en="Language">言語</span><select id="language"><option value="ja">日本語</option><option value="en">English</option></select></label>
 <label><span data-en="Open Poppo at login">ログイン時に Poppo を起動</span><input id="atLogin" type="checkbox" disabled></label>
 <label id="updateOption"><span><span data-en="Update Poppo automatically">Poppo を自動更新</span><small id="updateNote" role="status"></small></span><input id="autoUpdate" type="checkbox" disabled></label>
@@ -151,11 +174,22 @@ function localize(){
   });
 }
 const volume=$('volume');
+function updateIconOptions(){
+  const shown=['details','icon'].includes($('menuStyle').value);
+  $('iconRow').hidden=$('animateRow').hidden=!shown;
+}
 volume.oninput=()=>{$('level').value=Number(volume.value)?volume.value+'%':tr('オフ','Off')};
 volume.onchange=()=>act('sound',{volume:Number(volume.value)});
 window.receive=data=>{
   if(data.appearance){
     for(const choice of document.querySelectorAll('input[name=appearance]'))choice.checked=choice.value===data.appearance;
+    if(data.display){
+      for(const choice of document.querySelectorAll('input[name=timerStyle]'))choice.checked=choice.value===data.display.timerStyle;
+      $('menuStyle').value=data.display.menuStyle;
+      $('menuIcon').value=data.display.menuIcon;
+      $('animate').checked=data.display.animate;
+      updateIconOptions();
+    }
     return;
   }
   if(data.updates){updateInfo=data;renderUpdates();return}
@@ -192,6 +226,15 @@ window.receive=data=>{
 };
 for(const choice of document.querySelectorAll('input[name=appearance]')){
   choice.onchange=()=>send('appearance',{value:choice.value});
+}
+for(const control of document.querySelectorAll('input[name=timerStyle],#menuStyle,#menuIcon,#animate')){
+  control.onchange=()=>{
+    updateIconOptions();
+    send('display',{value:{
+      timerStyle:document.querySelector('input[name=timerStyle]:checked').value,
+      menuStyle:$('menuStyle').value,menuIcon:$('menuIcon').value,animate:$('animate').checked
+    }});
+  };
 }
 $('language').onchange=()=>act('language',{language:$('language').value});
 for(const id of ['auto_focus','auto_start','stop_if_idle','resume_on_work'])$(id).onchange=()=>act('settings',{[id]:$(id).checked});

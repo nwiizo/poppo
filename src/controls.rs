@@ -11,12 +11,16 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
+use tray_icon::{TrayIcon, TrayIconBuilder};
+
+mod display;
+pub use display::DisplaySettings;
 
 pub struct Controls {
     pub tray: TrayIcon,
     pub planned: Option<Action>,
-    last_title: Option<String>,
+    pub display: DisplaySettings,
+    menu: display::Menu,
     ticks: [Retained<NSSound>; 2],
     cuckoo: [Retained<NSSound>; 2],
     chimes: Chimes,
@@ -61,20 +65,14 @@ fn tick_pcm(tock: bool) -> Vec<u8> {
 
 impl Controls {
     pub fn new() -> Result<Self> {
-        let mut builder = TrayIconBuilder::new()
+        let tray = TrayIconBuilder::new()
             .with_title("Poppo")
             .with_tooltip("Poppo")
             .with_menu_on_left_click(false)
-            .with_menu_on_right_click(false);
-        let exe = std::env::current_exe()?;
-        if let Some(dir) = exe.parent().filter(|p| p.ends_with("MacOS")) {
-            let rgba = std::fs::read(dir.join("../Resources/Status.rgba"))?;
-            builder = builder.with_icon_templated(Icon::from_rgba(rgba, 40, 40)?);
-        }
-        let tray = builder.build()?;
-        if let Some(item) = tray.ns_status_item() {
-            item.setLength(134.0);
-        }
+            .with_menu_on_right_click(false)
+            .build()?;
+        let display = DisplaySettings::load();
+        let menu = display::Menu::new()?;
         let sound = |pcm: &[u8]| {
             NSSound::initWithData(NSSound::alloc(), &NSData::with_bytes(pcm))
                 .context("Poppo の音を読み込めません")
@@ -96,7 +94,8 @@ impl Controls {
         Ok(Self {
             tray,
             planned: None,
-            last_title: None,
+            display,
+            menu,
             ticks,
             cuckoo,
             chimes: Chimes::default(),
@@ -109,12 +108,13 @@ impl Controls {
         })
     }
 
+    pub fn update_menu(&mut self, state: &State, now: i64) {
+        self.menu
+            .update(&self.tray, self.display, state, now, self.planned.as_ref());
+    }
+
     pub fn sync(&mut self, state: &State, now: i64, expired: bool) {
-        let title = menu_title(state, now, self.planned.as_ref());
-        if self.last_title.as_ref() != Some(&title) {
-            self.tray.set_title(Some(&title));
-            self.last_title = Some(title);
-        }
+        self.update_menu(state, now);
         let incomplete = state
             .timer
             .as_ref()
@@ -179,23 +179,26 @@ impl Controls {
     }
 }
 
+fn selection(state: &State, planned: Option<&Action>) -> (&'static str, u16) {
+    let lang = state.config.language;
+    let focus = state.focus_minutes();
+    match planned {
+        Some(Action::Start { flow: true, .. }) => ("Flow", 0),
+        Some(Action::Start { minutes, .. }) => {
+            (lang.pick("待機", "Ready"), minutes.unwrap_or(focus))
+        }
+        Some(Action::Break { minutes, .. }) => (lang.pick("休憩", "Break"), minutes.unwrap_or(5)),
+        Some(Action::Review { minutes, .. }) => {
+            (lang.pick("確認", "Review"), minutes.unwrap_or(25))
+        }
+        _ => (lang.pick("待機", "Ready"), focus),
+    }
+}
+
 fn menu_title(state: &State, now: i64, planned: Option<&Action>) -> String {
     let lang = state.config.language;
     let Some(timer) = &state.timer else {
-        let focus = state.focus_minutes();
-        let (label, minutes) = match planned {
-            Some(Action::Start { flow: true, .. }) => ("Flow", 0),
-            Some(Action::Start { minutes, .. }) => {
-                (lang.pick("待機", "Ready"), minutes.unwrap_or(focus))
-            }
-            Some(Action::Break { minutes, .. }) => {
-                (lang.pick("休憩", "Break"), minutes.unwrap_or(5))
-            }
-            Some(Action::Review { minutes, .. }) => {
-                (lang.pick("確認", "Review"), minutes.unwrap_or(25))
-            }
-            _ => (lang.pick("待機", "Ready"), focus),
-        };
+        let (label, minutes) = selection(state, planned);
         if state.attention.awaiting {
             return if state.attention.incomplete {
                 lang.pick("Rex 未確認", "Rex unknown")

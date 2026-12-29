@@ -59,7 +59,7 @@ fn main() -> anyhow::Result<()> {
         }
         Ok((web, window))
     };
-    let (panel, _panel_window) = build(Page::Panel)?;
+    let (panel, panel_window) = build(Page::Panel)?;
     let (settings, _settings_window) = build(Page::Settings)?;
     // WebKit launches a pair of processes and reloads both pages on cold starts.
     let deadline = Instant::now() + Duration::from_secs(60);
@@ -92,6 +92,9 @@ fn main() -> anyhow::Result<()> {
     let mut planned = Value::Null;
     let mut layouts = Vec::new();
     let mut appearances = Vec::new();
+    let mut displays = Vec::new();
+    let mut bar_checked = false;
+    let mut sizes = Vec::new();
     let mut history = Value::Null;
     let mut earlier_requests = 0;
     let report = std::env::var_os("POPPO_TEST_REPORT")
@@ -115,6 +118,13 @@ fn main() -> anyhow::Result<()> {
                     Some("prepare") => planned = message["action"].clone(),
                     Some("layoutCheck") => layouts.push(message),
                     Some("appearance") => appearances.push(message["value"].clone()),
+                    Some("display") => displays.push(message["value"].clone()),
+                    Some("barCheck") => bar_checked=true,
+                    Some("layout") if message["value"].is_string() => {
+                        let layout:page::PanelLayout=serde_json::from_value(message["value"].clone()).unwrap();
+                        sizes.push(layout);
+                        panel_window.set_inner_size(layout.size());
+                    }
                     Some("resumePanel") => resume_panel = message,
                     Some("seconds") => seconds = message,
                     Some("timeline")=>timeline=message,
@@ -505,11 +515,32 @@ fn main() -> anyhow::Result<()> {
                                 timer:!$('timer').hidden && $('today').hidden && $('clock').getClientRects().length>0});
                         "#).expect("Return from Settings");
                         web.evaluate_script(include_str!("attention.js")).expect("Attention after a break");
+                        web.evaluate_script(include_str!("bar.js")).expect("Horizontal timer");
                     } else {
                         web.evaluate_script(r#"
                             const preferences={language:'ja',auto_focus:true,auto_start:false,stop_if_idle:false,volume:0,break_volume:0,scope:'all',short_break_minutes:5,long_break_minutes:15,focus_minutes:25,long_break_every:5};
                             window.receive(preferences);
                             const updater=document.getElementById('autoUpdate');
+                            // Given a fresh install, changing the panel must leave the menu alone.
+                            const style=value=>document.querySelector('input[name=timerStyle][value='+value+']');
+                            const menu=document.getElementById('menuStyle');
+                            const icon=document.getElementById('menuIcon');
+                            const animate=document.getElementById('animate');
+                            if(style('ring')?.checked&&menu?.value==='details'){
+                                style('bar').click();
+                                for(const value of ['bar','bartime','time','icon','details']){
+                                    menu.value=value;
+                                    menu.dispatchEvent(new Event('change'));
+                                    if(!!icon.getClientRects().length!==['details','icon'].includes(value))
+                                        send('scriptError',{message:'Unexpected icon control for '+value});
+                                }
+                                for(const value of ['clock','tomato','bird']){
+                                    icon.value=value;
+                                    icon.dispatchEvent(new Event('change'));
+                                }
+                                animate.click();
+                                if(style('bar').checked)style('ring').click();
+                            }
                             window.receive({appearance:'dark'});
                             const theme=value=>document.querySelector('input[name=appearance][value='+value+']');
                             if(theme('dark')?.checked){
@@ -525,6 +556,13 @@ fn main() -> anyhow::Result<()> {
                             if(!updater.checked&&updater.closest('label').innerText.includes('自動更新'))updater.click();
                             window.receive({updates:'pending',version:'1.2.3',build:'456'});
                             window.receive({...preferences,language:'en'});
+                            // Given saved preferences, reloading and changing language preserve them.
+                            if(menu){
+                                window.receive({appearance:'dark',display:{timerStyle:'bar',menuStyle:'bartime',menuIcon:'clock',animate:true}});
+                                if(!style('bar')?.checked||menu.value!=='bartime'||!menu.selectedOptions[0].textContent.includes('Bar')||
+                                    icon.value!=='clock'||!animate.checked||icon.getClientRects().length)
+                                    send('scriptError',{message:'Timer preferences did not reload in English'});
+                            }
                             send('layoutCheck',{name:'settings',fits:fitsJa&&fits(),
                                 ja,en:version(),
                                 tickControls:document.querySelectorAll('input[type=range]').length,
@@ -576,7 +614,7 @@ fn main() -> anyhow::Result<()> {
                 }
             }
         }
-        if (closed==[1,3] && refreshed) || Instant::now() >= deadline {
+        if (closed==[1,3] && refreshed && bar_checked) || Instant::now() >= deadline {
             *control = ControlFlow::Exit;
         }
     });
@@ -628,6 +666,32 @@ fn main() -> anyhow::Result<()> {
             "returned":{"timer":"timer","rex":"rex","today":"today"}})
     );
     assert_eq!(appearances, [json!("light"), json!("dark"), json!("auto")]);
+    assert_eq!(displays.len(), 11);
+    assert_eq!(
+        displays[0],
+        json!({"timerStyle":"bar","menuStyle":"details","menuIcon":"bird","animate":false})
+    );
+    assert_eq!(
+        displays[10],
+        json!({"timerStyle":"ring","menuStyle":"details","menuIcon":"bird","animate":true})
+    );
+    let values = |key: &str, from, to| {
+        displays[from..to]
+            .iter()
+            .map(|v| v[key].as_str().unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        values("menuStyle", 1, 6),
+        ["bar", "bartime", "time", "icon", "details"]
+    );
+    assert_eq!(values("menuIcon", 6, 9), ["clock", "tomato", "bird"]);
+    assert!(bar_checked, "Bar layout was never rendered");
+    use page::PanelLayout::{Bar, Compact, History};
+    assert!(
+        sizes.ends_with(&[Bar, Compact, History, Bar, Compact]),
+        "{sizes:?}"
+    );
     assert_eq!(
         attention,
         json!({"kind":"attentionCheck","summary":"要確認 1 · 新着完了 1 · 継続 1 ›",
